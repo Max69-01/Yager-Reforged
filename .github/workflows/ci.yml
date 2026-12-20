@@ -47,10 +47,12 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist/*-Setup.exe).FullName
-          $target = Join-Path $env:RUNNER_TEMP 'LauncherTest'
-          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru -Wait -WindowStyle Hidden
+          $target = Join-Path $env:ProgramFiles 'Yager Reforged'
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru -Wait -WindowStyle Hidden
           if ($p.ExitCode -ne 0) {throw 'Installer failed'}
           if ((Get-FileHash "$target/Yager-Reforged.exe").Hash -ne (Get-FileHash build/Yager-Reforged.exe).Hash) {throw 'Installed binary mismatch'}
+          $manifest = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes("$target/Yager-Reforged.exe"))
+          if (!$manifest.Contains('level="requireAdministrator"')) { throw 'Administrator manifest missing' }
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: windows-release
