@@ -1,0 +1,68 @@
+name: Release
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish current main after checks
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'release/')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release branch or tag against VERSION
+        run: |
+          set -eu
+          v=$(cat VERSION)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then test "$GITHUB_HEAD_REF" = "release/$v"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$v"; fi
+  quality:
+    needs: candidate
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: [candidate, quality]
+    if: github.event_name != 'workflow_dispatch' || inputs.publish
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist
+      - name: Verify and publish tested assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(cat VERSION)
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          test "$(find dist -type f | wc -l)" -eq 4
+          awk -v v="$v" '/^## /{active=($0=="## " v);next} active' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "v$v" dist/* --target "$GITHUB_SHA" --title "Yager Reforged $v" --notes-file notes.md --latest
