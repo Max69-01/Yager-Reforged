@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.1.1
+
+### Installation und Spielstart unter Windows 11
+
+- Setup installiert den Launcher standardmäßig in C:\Program Files\Yager Reforged. Eine alte Benutzerinstallation von 0.1.0 bleibt separat vorhanden. Den alten Launcher bei Bedarf vor der Neuinstallation deinstallieren.
+- Setup und Launcher fordern Administratorrechte über Windows an. Auch das direkt gestartete Spiel erbt diese Rechte. Nur vertrauenswürdige Spielordner verwenden. Die Dateien sind nicht signiert.
+- Bei einer alten Ordnerwahl ohne die geprüften DXVK-Dateien schlägt der Launcher die vorbereitete Vulkan-Kopie mit Profil 101 vor, wenn beide Spielversionen mit der getesteten EXE übereinstimmen. Vor dem Speichern den Ordner prüfen. Die bisherige Launcher-Einstellung wird gesichert.
+- Der Launcher prüft die beiden 32-Bit-Bibliotheken von DXVK 3.2.1 per SHA-256 und weist auf andere oder fehlende Bibliotheken hin. Der alte Grafikpfad kann bereits im Menü stark ruckeln.
+
+### Downloads
+
+Windows x64 als Setup.exe oder portable ZIP. Prüfsummen stehen in SHA256SUMS.txt. Das Spiel und DXVK sind nicht enthalten. Die [Testanleitung](https://github.com/Max69-01/Yager-Reforged/blob/v0.1.1/TEST.md) erklärt die Vorbereitung. Die getestete Vulkan-Kopie läuft über den Teststarter flüssig. Die Wiedergabe über den neuen Launcher ist noch im Spiel zu bestätigen.
+
 ## 0.1.0
 
 ### Erster Windows-Launcher für Yager

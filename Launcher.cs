@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 [assembly: AssemblyProduct("Yager Reforged")]
 [assembly: AssemblyTitle("Yager Reforged Launcher")]
 
@@ -19,7 +19,22 @@ internal static class Settings {
     public static string Version { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
     public static string Exe(string root) { return Path.Combine(root, "yager_sse.exe"); }
     public static bool Vulkan(string root) {
-        return new[]{"d3d8.dll","d3d9.dll"}.All(x=>File.Exists(Path.Combine(root,x)));
+        return HashMatches(Path.Combine(root,"d3d8.dll"),"0856419C442C9BA5C180AD32F82F45E6D4F90891C8E117CF39CCD07BB8B30CC5")
+            && HashMatches(Path.Combine(root,"d3d9.dll"),"A55B3977BE2D0772ACDECAB9C8DD77737CA796482CC9153EBD98E4A915BCFA99");
+    }
+    static bool HashMatches(string path,string expected) {
+        try {
+            if(!File.Exists(path))return false;
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+            using(var file=File.OpenRead(path))
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")==expected;
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
+    public static bool PreferPrepared(string saved,string prepared,bool legacy) {
+        const string known="EFD8B833B3ED10F1596B80577763EF350C52C4D1891F657C630F880941FCE377";
+        return legacy && !String.IsNullOrEmpty(saved) && !Vulkan(saved)
+            && Vulkan(prepared) && HashMatches(Exe(saved),known) && HashMatches(Exe(prepared),known)
+            && File.Exists(Path.Combine(prepared,"config.ysc")) && File.Exists(Path.Combine(prepared,@"savegames\101\101.ysc"));
     }
     public static string[] Files(string root, string profile) {
         if (!Directory.Exists(root) || !File.Exists(Exe(root))) throw new IOException("Ordner mit yager_sse.exe auswählen.");
@@ -62,6 +77,7 @@ internal static class Settings {
         if(!new[]{"Aus","30","60","85","90","120","144","165"}.Contains(fps)) throw new ArgumentException("FPS prüfen.");
         var info=new ProcessStartInfo(Exe(root)){WorkingDirectory=root,UseShellExecute=false};
         if(xp) info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
+        if(Vulkan(root))info.EnvironmentVariables["DXVK_LOG_PATH"]=root;
         if(Vulkan(root) && fps!="Aus") info.EnvironmentVariables["DXVK_CONFIG"]="d3d9.maxFrameRate = "+fps;
         return info;
     }
@@ -128,14 +144,18 @@ internal class Launcher : Form {
         ActionButton("Speichern und starten",420,475,268,true).Click+=(s,e)=>Apply(true);
         profiles.SelectedIndexChanged+=(s,e)=>{if(!loading) ReadProfile();};
         string initial=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
-        try {if(File.Exists(prefs)){
+        string prepared=initial; bool migrated=false; try {if(File.Exists(prefs)){
             var lines=File.ReadAllLines(prefs);
             if(lines.Length>0)initial=lines[0];
+            migrated=Settings.PreferPrepared(initial,prepared,lines.Length<=4);
+            if(migrated)initial=prepared;
             if(lines.Length>1 && limit.Items.Contains(lines[1]))limit.SelectedItem=lines[1];
             if(lines.Length>3)preferred=lines[3];
             if(lines.Length>2)xp.Checked=lines[2]=="True";
         }}catch(IOException){ }
+        if(migrated)preferred="101";
         LoadRoot(Directory.Exists(initial)?initial:"");
+        if(migrated)status.Text="DXVK 3.2.1 / Profil 101 vorausgewählt. Bitte Ordner prüfen und speichern.";
     }
     string Profile { get { return profiles.SelectedIndex>0?profiles.Text:""; } }
     void LoadRoot(string root) {
@@ -158,7 +178,7 @@ internal class Launcher : Form {
             string size=get("RESX")+"x"+get("RESY");
             if(!resolution.Items.Contains(size))resolution.Items.Add(size);
             resolution.SelectedItem=size;vsync.Checked=get("VSYNC")=="1";shadow.Checked=get("SHADOWS")=="1";detail.Checked=get("DETAILMAP")=="1";
-            status.Text=limit.Enabled?"Lokale D3D8/9-Bibliotheken gefunden. FPS-Limit erfordert DXVK.":"Standardmodus ohne DXVK-Limit.";
+            status.Text=limit.Enabled?"DXVK 3.2.1 (32 Bit) geprüft. Vulkan-Protokoll im Spielordner.":"DXVK 3.2.1 nicht bestätigt. Ohne Vulkan kann Yager stark ruckeln.";
         } catch(Exception ex){status.Text=ex.Message;}
     }
     void Apply(bool start) {
@@ -166,9 +186,17 @@ internal class Launcher : Form {
             if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0)throw new IOException("Bitte Yager zuerst beenden.");
             string root=path.Text;
             var files=Settings.Files(root,Profile);
+            if(start) {
+                bool verified=Settings.Vulkan(root);
+                string msg=(verified?"DXVK 3.2.1 erkannt.":"DXVK 3.2.1 fehlt oder ist unbekannt. Das Spiel kann stark ruckeln.")+
+                    "\n\nAuch das Spiel und seine lokalen Bibliotheken laufen mit Administratorrechten. Nur bei vertrauenswürdiger Installation fortfahren.\n\n"+Settings.Exe(root)+"\n\nJetzt starten?";
+                if(MessageBox.Show(this,msg,"Spielstart prüfen",MessageBoxButtons.YesNo,
+                    verified?MessageBoxIcon.Information:MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            }
             Settings.Save(files,resolution.Text,vsync.Checked,shadow.Checked,detail.Checked);
             Directory.CreateDirectory(Path.GetDirectoryName(prefs));
-            File.WriteAllLines(prefs,new[]{root,limit.Text,xp.Checked.ToString(),profiles.Text});
+            if(File.Exists(prefs) && !File.Exists(prefs+".pre-011"))File.Copy(prefs,prefs+".pre-011");
+            File.WriteAllLines(prefs,new[]{root,limit.Text,xp.Checked.ToString(),profiles.Text,"v2"});
             status.Text="Gespeichert. Geänderte Dateien wurden im Spielordner gesichert.";
             if(start) {Process.Start(Settings.Launch(root,limit.Text,xp.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
         }catch(Exception ex){status.Text=ex.Message;}

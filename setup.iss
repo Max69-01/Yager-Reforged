@@ -2,8 +2,10 @@
 AppId=YagerReforgedLauncher
 AppName=Yager Reforged
 AppVersion={#ReleaseVersion}
-DefaultDirName={localappdata}\Programs\Yager Reforged
-PrivilegesRequired=lowest
+DefaultDirName={autopf}\Yager Reforged
+PrivilegesRequired=admin
+UsePreviousAppDir=no
+ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 OutputDir=dist
 OutputBaseFilename=Yager-Reforged-{#ReleaseVersion}-Setup
@@ -17,4 +19,4 @@ Source: "Prepare.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Set-Resolution.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{userprograms}\Yager Reforged"; Filename: "{app}\Yager-Reforged.exe"
+Name: "{commonprograms}\Yager Reforged"; Filename: "{app}\Yager-Reforged.exe"
