@@ -1,6 +1,14 @@
 # Yager Reforged
 
-**20.12.2026 · Windows 11** — Yager startet direkt über `yager_sse.exe` mit XP SP3. Es ruckelt durchgehend. [Startbericht #1](https://github.com/Max69-01/Yager-Reforged/issues/1) · [Testanleitung](TEST.md) · [Projektprotokoll](PROTOKOLL.md)
+**Windows 11 · 20.12.2026** — Yager v5.24 läuft auf dem getesteten Rechner mit DXVK 3.2.1 über Vulkan flüssig. Bei 2560 × 1440 (16:9) bestätigt der Spieler ein unverzerrtes Cockpit und stimmige Größenverhältnisse.
+
+[Startbericht #1](https://github.com/Max69-01/Yager-Reforged/issues/1) · [Vulkan #2](https://github.com/Max69-01/Yager-Reforged/issues/2) · [Breitbild #3](https://github.com/Max69-01/Yager-Reforged/issues/3) · [Testanleitung](TEST.md) · [Projektprotokoll](PROTOKOLL.md)
+
+## Getestete Einstellungen
+
+Im [Teststarter](Yager-Test.cmd) Option 2 wählen. Getestet mit Intel Iris Xe, XP-SP3-Kompatibilität und Profil 101. Nach dem Anlegen des Profils das Spiel schließen und im Projektordner in PowerShell `.\Set-Resolution.ps1` ausführen. Das [Skript](Set-Resolution.ps1) sichert beide Konfigurationen und setzt die Vulkan-Kopie auf 2560 × 1440. Danach erneut Option 2 wählen.
+
+Die Kameraeinstellungen bleiben unverändert. Ob die 16:9-Ansicht exakt die Bildhöhe von 4:3 beibehält und nur seitlich mehr zeigt, ist noch nicht durch einen direkten Bildvergleich belegt.
 
 ## Ziel
 

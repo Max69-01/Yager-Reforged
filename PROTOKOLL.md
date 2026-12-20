@@ -16,3 +16,9 @@ Welche Ausgabe liegt vor und wie weit kommt sie ohne Änderungen? Nach dem Start
 - Der direkte Start von yager_sse.exe unter XP-SP3-Kompatibilität ruckelt überall. DxWnd wurde dabei nicht verwendet. Unsere bisherigen Starts aus der eingeschränkten Testumgebung scheiterten bereits beim Windows-Lader.
 - Die SSE-Datei enthält Direct3DCreate8. Deshalb vergleichen wir den Originalpfad mit DXVK in getrennten Testordnern. Die Installation bleibt unangetastet. 800 × 600, 32 Bit, VSync aus, Intel Iris Xe, Treiber 32.0.101.7085.
 - Langfristige Ziele sind Windows 11, Linux, Multithreading, Vulkan, FSR, plattformübergreifendes LAN, neue Modi und eigene Inhalte. Priorität hat die gleichmäßige Bildausgabe unter Windows. Ein Engine-Umbau hängt vom verfügbaren Quellcode oder geeigneten Schnittstellen ab.
+
+## 20.12.2026 · Vulkan und Breitbild im Spiel bestätigt
+
+Mit DXVK 3.2.1 (32 Bit) meldet der Spieler flüssige Wiedergabe. Die FPS-Anzeige blieb unsichtbar. DXVK protokolliert eine Bildausgabe von 2560 × 1440. Für die Vulkan-Kopie wurden ausschließlich die Auflösungswerte in config.ysc und savegames/101/101.ysc angepasst und beide Dateien zuvor gesichert.
+
+Der Spieler bestätigt im Cockpit korrekte Proportionen ohne erkennbare Verzerrung. Daher behalten wir die Einstellungen ohne zusätzlichen FOV-Patch bei. Ein Vergleich derselben Szene in 4:3 und 16:9 bleibt für den exakten Hor+-Nachweis offen. Die Originalinstallation blieb unverändert.
