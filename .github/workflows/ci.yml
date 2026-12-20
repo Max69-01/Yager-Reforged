@@ -43,7 +43,15 @@ jobs:
       - name: Compile, test and package
         shell: pwsh
         run: ./build.ps1 -Version (Get-Content VERSION -Raw).Trim() -Package
-      - uses: actions/upload-artifact@v4
+      - name: Install and verify launcher on the runner
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/*-Setup.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP 'LauncherTest'
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) {throw 'Installer failed'}
+          if ((Get-FileHash "$target/Yager-Reforged.exe").Hash -ne (Get-FileHash build/Yager-Reforged.exe).Hash) {throw 'Installed binary mismatch'}
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: windows-release
           path: dist/*
