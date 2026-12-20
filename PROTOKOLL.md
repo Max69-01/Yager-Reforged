@@ -22,3 +22,7 @@ Welche Ausgabe liegt vor und wie weit kommt sie ohne Änderungen? Nach dem Start
 Mit DXVK 3.2.1 (32 Bit) meldet der Spieler flüssige Wiedergabe. Die FPS-Anzeige blieb unsichtbar. DXVK protokolliert eine Bildausgabe von 2560 × 1440. Für die Vulkan-Kopie wurden ausschließlich die Auflösungswerte in config.ysc und savegames/101/101.ysc angepasst und beide Dateien zuvor gesichert.
 
 Der Spieler bestätigt im Cockpit korrekte Proportionen ohne erkennbare Verzerrung. Daher behalten wir die Einstellungen ohne zusätzlichen FOV-Patch bei. Ein Vergleich derselben Szene in 4:3 und 16:9 bleibt für den exakten Hor+-Nachweis offen. Die Originalinstallation blieb unverändert.
+
+## 20.12.2026 · Launcher 0.1.0
+
+Die erste Veröffentlichung umfasst den Windows-Launcher als portables Archiv und Benutzerinstallation mit Prüfsummen und Update-Metadaten. Die CI prüft die Programme mit Testdaten. Die Veröffentlichungsregeln und Unterschiede zum Vorbild stehen in [RELEASING.md](RELEASING.md). Die Vorbereitung von DXVK bleibt separat, damit der Launcher keine fremden Bibliotheken in eine vorhandene Installation schreibt.
