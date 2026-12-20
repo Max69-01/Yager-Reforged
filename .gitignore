@@ -1,0 +1,11 @@
+build/
+dist/
+*.exe
+*.dll
+*.zip
+*.ysc
+*.bak*
+*.log
+*.yrf
+*.bik
+*.xwb
