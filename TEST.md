@@ -1,0 +1,26 @@
+# Windows 11 · Grafikvergleich
+
+[Fehlerbericht #2](https://github.com/Max69-01/Yager-Reforged/issues/2) · **Experiment**. DXVK unterstützt Windows [nicht offiziell](https://github.com/doitsujin/dxvk/wiki/Windows). Ein installierter Vulkan-Loader garantiert keine Treiberkompatibilität.
+
+## Einmalige Vorbereitung für die getestete MagiPacks-Ordnerstruktur
+
+1. Spiel beenden. Lokale Installation mit yager_sse.exe, config.ysc, Data, Movies und Music bereithalten. Rund 12 GB frei lassen.
+2. [DXVK 3.2.1](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1) als dxvk-3.2.1.tar.gz in Downloads speichern. Das Skript prüft den SHA-256-Wert vor dem Entpacken.
+3. Im Projektordner in PowerShell ` .\Prepare.ps1 ` ausführen. Für abweichende Pfade die Parameter -Game und -Archive nutzen. Die Vorbereitung erzeugt zwei lokale Testkopien unter `%USERPROFILE%\AppData\Local\Temp\Yager-Reforged-321`. Bei eigenem -Root den Zielpfad auch im Starter anpassen.
+4. Yager-Test.cmd per Doppelklick öffnen. Bei bereits vorbereiteten Kopien genügt dieser Schritt.
+
+## Ablauf
+
+| Taste | Test | Beobachtung |
+| --- | --- | --- |
+| 1 | Original, 32 Bit | Ruckeln wie beim Direktstart? |
+| 2 | DXVK, 32 Bit, D3D8 und D3D9 | Sind GPU, FPS und Bildzeitdiagramm sichtbar? |
+| 3 | DXVK mit angefordertem 60-FPS-Limit | Nur bei hohen FPS testen. Greift das Limit und wird das Spiel ruhiger? |
+
+Der Starter fordert für alle Varianten XP SP3 pro Prozess an und startet ohne DxWnd. Keine Grafikoptionen zwischen den Läufen ändern. Nach jedem Test das Spiel schließen. Eine fehlende Anzeige allein beweist keinen Fehler. Im Vulkan-Ordner die neuesten .log-Dateien auf DXVK-Version, gewähltes Gerät und Fehler prüfen.
+
+Jeweils 30 Sekunden Hauptmenü und denselben 60-Sekunden-Abschnitt einer Mission zweimal beobachten. Den ersten Durchlauf getrennt angeben, da Shader-Kompilierung das Ergebnis beeinflussen kann. Bei 60 FPS entspricht ein Bild etwa 16,7 ms. Auffällige Spitzen, ungleichmäßiges Spieltempo, Ton- und Eingabeprobleme in #2 melden. Für vergleichbare Messwerte beider Pfade ist eine separate Framezeitaufzeichnung vorgesehen.
+
+## Rückkehr zum Original
+
+Die bisherige Installation wie gewohnt starten. Die Testkopien können weiterhin dieselben Registry-Einstellungen und Spielstände verwenden. Keine wichtigen Spielstände überschreiben. Vor dem Entfernen der Testordner neue Spielstände und benötigte Logs sichern. Keine Spieldaten ins Repository hochladen.
