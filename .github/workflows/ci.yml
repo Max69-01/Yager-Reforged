@@ -1,0 +1,58 @@
+name: CI
+on:
+  workflow_call:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'release/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lint:
+    name: Workflows and documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+      - name: Validate release documents
+        run: |
+          set -eu
+          test -s TEST.md
+          test -s README.md
+          test -s RELEASING.md
+          grep -Fx "## $(cat VERSION)" CHANGELOG.md
+          if git ls-files | grep -Ei '\.(exe|dll|bik|yrf|xwb|ysc|bak|zip)$'; then exit 1; fi
+  windows:
+    name: Windows x64 build and tests
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem *.ps1) {
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$null,[ref]$errors)
+            if ($errors) {throw $errors}
+          }
+      - name: Compile, test and package
+        shell: pwsh
+        run: ./build.ps1 -Version (Get-Content VERSION -Raw).Trim() -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+  release-ready:
+    if: always()
+    needs: [lint, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all quality gates
+        run: test "${{ needs.lint.result }}" = success && test "${{ needs.windows.result }}" = success
