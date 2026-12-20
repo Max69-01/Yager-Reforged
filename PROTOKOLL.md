@@ -26,3 +26,9 @@ Der Spieler bestätigt im Cockpit korrekte Proportionen ohne erkennbare Verzerru
 ## 20.12.2026 · Launcher 0.1.0
 
 Die erste Veröffentlichung umfasst den Windows-Launcher als portables Archiv und Benutzerinstallation mit Prüfsummen und Update-Metadaten. Die CI prüft die Programme mit Testdaten. Die Veröffentlichungsregeln und Unterschiede zum Vorbild stehen in [RELEASING.md](RELEASING.md). Die Vorbereitung von DXVK bleibt separat, damit der Launcher keine fremden Bibliotheken in eine vorhandene Installation schreibt.
+
+## 20.12.2026 · Korrekturen für 0.1.1
+
+Der Launcher speicherte den Originalordner ohne lokale DXVK-Bibliotheken. Die flüssige Testkopie hat dieselbe Spiel-EXE und zwei zusätzliche Grafikbibliotheken. Der Start über die Originalinstallation erklärt das erneute Ruckeln plausibel. Das Ergebnis des erneuten Spieltests bleibt offen.
+
+Das Setup soll standardmäßig im 64-Bit-Programmordner installieren. Der Launcher fordert über sein Manifest Administratorrechte an. Der CI-Test prüft den tatsächlichen Standardpfad und das eingebettete Manifest. Eine alte Ordnerauswahl wird bei passender Testkopie korrigiert, bevor der Nutzer sie speichert.

@@ -37,7 +37,15 @@ internal class Tests {
             Check(!Settings.Vulkan(root),"standard mode");
             foreach(string n in new[]{"d3d8.dll","d3d9.dll"})File.WriteAllText(Path.Combine(root,n),"fixture");
             var launch=Settings.Launch(root,"60",true);
-            Check(launch.FileName==Settings.Exe(root) && launch.WorkingDirectory==root && launch.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60" && launch.EnvironmentVariables["__COMPAT_LAYER"]=="WINXPSP3","process settings");
+            Check(launch.FileName==Settings.Exe(root) && launch.WorkingDirectory==root && !Settings.Vulkan(root) && !launch.EnvironmentVariables.ContainsKey("DXVK_CONFIG") && launch.EnvironmentVariables["__COMPAT_LAYER"]=="WINXPSP3","process settings");
+            Check(!Settings.PreferPrepared(root,root,true),"unverified DLLs never trigger migration");
+            Check(!Settings.PreferPrepared(root,root,false),"explicit path preserved");
+            string real=Environment.GetEnvironmentVariable("YAGER_TEST_VULKAN");
+            if(!String.IsNullOrEmpty(real)) {
+                Check(Settings.PreferPrepared(@"C:\MagiPacks\Yager",real,true),"legacy preference migration");
+                var vk=Settings.Launch(real,"60",true);
+                Check(vk.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60" && vk.EnvironmentVariables["DXVK_LOG_PATH"]==real,"verified DXVK settings");
+            }
             using(var form=new Launcher()) Check(form.Controls.OfType<Button>().Count()==3,"launcher smoke test");
         } finally {Directory.Delete(root,true);}
     }
