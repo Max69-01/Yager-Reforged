@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+Der Launcher fordert Windows XP SP3 bei jedem Spielstart automatisch an. Die bisherige Checkbox entfällt. Alte Profile und Grafikeinstellungen bleiben erhalten.
+
 ## 0.1.2
 
 ### Vulkan dauerhaft einrichten
