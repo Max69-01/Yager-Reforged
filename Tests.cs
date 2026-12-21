@@ -74,8 +74,23 @@ internal class Tests {
                 Check(Settings.Vulkan(copy)&&File.Exists(Path.Combine(output,"config.ysc")),"offline transfer keeps source");
             }
             using(var form=new Launcher()) {
-                Check(form.Controls.OfType<Button>().Count()==4,"launcher smoke test");
-                Check(!form.Controls.OfType<CheckBox>().Any(c=>c.Text.Contains("XP SP3")),"no XP SP3 checkbox");
+                var home=form.Controls["Home"];
+                var graphics=form.Controls["Graphics"];
+                Check(home.Controls.OfType<Button>().Any(b=>b.Text.StartsWith("Grafikeinstellungen")) &&
+                    home.Controls.OfType<ComboBox>().Count()==2 && !home.Controls.OfType<CheckBox>().Any(),"compact home");
+                var toggles=graphics.Controls.OfType<CheckBox>().ToArray();
+                var lists=graphics.Controls.OfType<ComboBox>().ToArray();
+                Check(toggles.Length==4 && lists.Length==3 && !toggles.Any(c=>c.Text.Contains("XP SP3")),"graphics controls");
+                form.OpenGraphics();
+                bool before=toggles[0].Checked;
+                int fps=lists[0].SelectedIndex;
+                toggles[0].Checked=!before;lists[0].SelectedIndex=(fps+1)%lists[0].Items.Count;
+                form.CloseGraphics(false);
+                Check(toggles[0].Checked==before && lists[0].SelectedIndex==fps,"cancel graphics");
+                form.OpenGraphics();toggles[0].Checked=!before;form.CloseGraphics(true);
+                form.OpenGraphics();
+                Check(toggles[0].Checked!=before,"accept graphics");
+                form.CloseGraphics(false);
             }
         } finally {Directory.Delete(root,true);}
     }

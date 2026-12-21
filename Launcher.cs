@@ -101,7 +101,7 @@ internal class Launcher : Form {
     bool loading; string preferred="";
     string prefs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"YagerReforged","launcher.txt");
     T Add<T>(T c,int x,int y,int w,int h) where T:Control {
-        c.SetBounds(x,y,w,h); Controls.Add(c); return c;
+        c.SetBounds(x,y,w,h); page.Controls.Add(c); return c;
     }
     Label Caption(string text,int x,int y,int w) {
         return Add(new Label{Text=text,ForeColor=dim,BackColor=Color.Transparent},x,y,w,24);
@@ -114,50 +114,131 @@ internal class Launcher : Form {
         return Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,FlatStyle=FlatStyle.Flat,BackColor=panel,ForeColor=Color.White},x,y,w,32);
     }
     CheckBox Toggle(string text,int x,int y) {
-        return Add(new CheckBox{Text=text,Checked=true},x,y,300,30);
+        return Add(new CheckBox{Text=text,Checked=true},x,y,202,30);
+    }
+    readonly Panel home=new Panel(), graphicsPage=new Panel();
+    Panel page;
+    readonly Bitmap banner;
+    Button graphicsButton;
+    Action undoGraphics;
+
+    static Bitmap LoadBanner() {
+        using(var stream=typeof(Launcher).Assembly.GetManifestResourceStream("Header.jpg"))
+        using(var image=Image.FromStream(stream)) return new Bitmap(image);
+    }
+    protected override void Dispose(bool disposing) {
+        if(disposing && banner!=null)banner.Dispose();
+        base.Dispose(disposing);
     }
     protected override void OnPaintBackground(PaintEventArgs e) {
         base.OnPaintBackground(e);
-        var g=e.Graphics; g.SmoothingMode=SmoothingMode.AntiAlias;
-        float scale=ClientSize.Width/720f; g.ScaleTransform(scale,scale);
-        using(var p=new Pen(panel)) for(int i=0;i<16;i++) g.DrawLine(p,420+i*22,112,530+i*22,0);
-        using(var p=new Pen(mint,2)) {
-            g.DrawLines(p,new[]{new Point(510,82),new Point(650,23),new Point(590,86),new Point(583,59),new Point(510,82)});
-            g.DrawLine(p,583,59,650,23); g.DrawLine(p,0,112,720,112);
+        var g=e.Graphics;
+        var state=g.Save();
+        float scale=ClientSize.Width/720f;
+        g.ScaleTransform(scale,scale);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+        g.DrawImage(banner,new Rectangle(0,0,720,208));
+        using(var shade=new LinearGradientBrush(new Rectangle(0,0,720,208),ink,Color.Transparent,0f)) {
+            shade.InterpolationColors=new ColorBlend {
+                Positions=new[]{0f,.26f,.49f,1f},
+                Colors=new[]{Color.FromArgb(230,ink),Color.FromArgb(190,ink),Color.FromArgb(10,ink),Color.FromArgb(0,ink)}
+            };
+            g.FillRectangle(shade,0,0,720,208);
         }
+        using(var accent=new SolidBrush(mint))
+        using(var text=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel)) {
+            g.FillRectangle(accent,0,206,720,2);
+            var logoState=g.Save();
+            g.TranslateTransform(32,74);
+            using(var slant=new Matrix(1,0,-.23f,1,9,0)) {
+                g.MultiplyTransform(slant);
+                // Angular YAGER wordmark, drawn at the display's resolution.
+                Action<int[]> shape=coords=>{
+                    var points=new Point[coords.Length/2];
+                    for(int i=0;i<points.Length;i++)points[i]=new Point(coords[i*2],coords[i*2+1]);
+                    g.FillPolygon(Brushes.White,points);
+                };
+                shape(new[]{0,0,13,0,24,15,35,0,48,0,29,25,29,40,18,40,18,25});
+                shape(new[]{39,40,57,0,71,0,88,40,76,40,64,10,58,25,67,25,70,33,55,33,52,40});
+                shape(new[]{90,8,98,0,132,0,132,9,103,9,101,11,101,29,103,31,122,31,122,24,110,24,110,16,133,16,133,40,98,40,90,32});
+                shape(new[]{140,0,179,0,179,9,151,9,151,16,175,16,175,24,151,24,151,31,179,31,179,40,140,40});
+                shape(new[]{186,0,223,0,230,7,230,20,223,27,233,40,219,40,208,25,208,18,218,18,219,17,219,10,218,9,197,9,197,40,186,40});
+                g.FillRectangle(Brushes.White,196,18,15,8);
+            }
+            g.Restore(logoState);
+            g.FillRectangle(accent,33,134,40,2);
+            g.DrawString("R  E  F  O  R  G  E  D",text,accent,80,124);
+            g.FillRectangle(accent,229,134,38,2);
+        }
+        g.Restore(state);
+    }
+    internal void OpenGraphics() {
+        int fps=limit.SelectedIndex,af=filter.SelectedIndex,lod=bias.SelectedIndex;
+        bool v=vsync.Checked,s=shadow.Checked,d=detail.Checked,a=sample.Checked;
+        undoGraphics=()=>{
+            limit.SelectedIndex=fps;filter.SelectedIndex=af;bias.SelectedIndex=lod;
+            vsync.Checked=v;shadow.Checked=s;detail.Checked=d;sample.Checked=a;
+        };
+        home.Hide(); graphicsPage.Show(); shadow.Focus();
+    }
+    internal void CloseGraphics(bool accept) {
+        if(!accept && undoGraphics!=null)undoGraphics();
+        undoGraphics=null;graphicsPage.Hide();home.Show();graphicsButton.Focus();
+    }
+    protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+        if(key==Keys.Escape && graphicsPage.Visible && !limit.DroppedDown && !filter.DroppedDown && !bias.DroppedDown) {
+            CloseGraphics(false);return true;
+        }
+        return base.ProcessCmdKey(ref msg,key);
     }
     public Launcher() {
         Text="Yager Reforged   /   "+Settings.Version;
         Font=new Font("Segoe UI",10); BackColor=ink; ForeColor=Color.White;
         AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(720,665); FormBorderStyle=FormBorderStyle.FixedSingle;
+        ClientSize=new Size(720,544); FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen; DoubleBuffered=true;
-        Caption("Y A G E R     /     REFORGED                                      v"+Settings.Version,32,20,440).ForeColor=mint;
-        Add(new Label{Text="Flugvorbereitung",Font=new Font("Segoe UI",23,FontStyle.Bold),BackColor=Color.Transparent},30,45,435,52);
-        Caption("Spielordner",32,135,300);
-        path=Add(new TextBox{ReadOnly=true,BackColor=panel,ForeColor=Color.White,BorderStyle=BorderStyle.FixedSingle},32,166,520,30);
-        ActionButton("Ordner wählen",564,158,124,false).Click+=(s,e)=>{
+        banner=LoadBanner();
+        home.Name="Home";graphicsPage.Name="Graphics";
+        foreach(var p in new[]{home,graphicsPage}) {
+            p.SetBounds(0,208,720,336); Controls.Add(p);
+        }
+        graphicsPage.Hide();
+        page=home;
+        Caption("Spielordner",32,23,300);
+        path=Add(new TextBox{ReadOnly=true,TabStop=false,BackColor=panel,ForeColor=Color.White,BorderStyle=BorderStyle.FixedSingle},32,53,520,30);
+        ActionButton("Ordner wählen",564,45,124,false).Click+=(s,e)=>{
             using(var f=new FolderBrowserDialog{Description="Vertrauenswürdige Yager-Installation wählen",ShowNewFolderButton=false})
                 if(f.ShowDialog()==DialogResult.OK) LoadRoot(f.SelectedPath);
         };
-        Caption("Spielprofil",32,225,190); Caption("Auflösung",257,225,180); Caption("FPS-Limit · DXVK",486,225,202);
-        profiles=ListAt(32,253,202); resolution=ListAt(257,253,205); limit=ListAt(486,253,202);
-        limit.Items.AddRange(new object[]{"Aus","30","60","85","90","120","144","165"});limit.SelectedIndex=0;
+        Caption("Spielprofil",32,106,190); Caption("Auflösung",257,106,180);
+        profiles=ListAt(32,134,202); resolution=ListAt(257,134,205);
         var bounds=Screen.PrimaryScreen.Bounds;
         foreach(string value in new[]{bounds.Width+"x"+bounds.Height,"800x600","1024x768","1280x720","1600x900","1920x1080","1920x1200","2560x1440","3440x1440","3840x2160"}.Distinct()) resolution.Items.Add(value);
         resolution.SelectedIndex=0;
-        shadow=Toggle("Schatten",32,305); detail=Toggle("Detailtexturen",32,348);
-        vsync=Toggle("VSync",370,305);
-        Caption("Anisotropie · DXVK",32,393,210);Caption("Mip-LOD · DXVK",257,393,207);
-        filter=ListAt(32,421,202);bias=ListAt(257,421,205);
+        graphicsButton=ActionButton("Grafikeinstellungen    ›",486,126,202,false);
+        graphicsButton.Click+=(s,e)=>OpenGraphics();
+        status=Add(new Label{ForeColor=mint},32,196,656,60);
+        ActionButton("Vulkan einrichten",32,264,185,false).Click+=(s,e)=>Setup();
+        ActionButton("Speichern",229,264,145,false).Click+=(s,e)=>Apply(false);
+        ActionButton("Speichern und starten",402,264,286,true).Click+=(s,e)=>Apply(true);
+
+        page=graphicsPage;
+        var title=Caption("Grafikeinstellungen",32,17,640);
+        title.Font=new Font("Segoe UI",15,FontStyle.Bold);title.Height=38;title.ForeColor=Color.White;
+        shadow=Toggle("Schatten",32,60);detail=Toggle("Detailtexturen",257,60);vsync=Toggle("VSync",486,60);
+        Caption("FPS-Limit · DXVK",32,108,202);Caption("Anisotropie · DXVK",257,108,205);Caption("Mip-LOD · DXVK",486,108,202);
+        limit=ListAt(32,136,202);filter=ListAt(257,136,205);bias=ListAt(486,136,202);
+        limit.Items.AddRange(new object[]{"Aus","30","60","85","90","120","144","165"});
         filter.Items.AddRange(VulkanSetup.Filters);bias.Items.AddRange(VulkanSetup.Bias);
-        filter.SelectedIndex=bias.SelectedIndex=0;
-        sample=Toggle("Sample Shading",486,418);sample.Width=195;sample.Checked=false;
-        Caption("Experimentell · Sample Shading wirkt nur bei aktivem MSAA.",32,459,650);
-        status=Add(new Label{ForeColor=mint},32,502,656,69);
-        ActionButton("Vulkan einrichten",32,591,185,false).Click+=(s,e)=>Setup();
-        ActionButton("Speichern",229,591,145,false).Click+=(s,e)=>Apply(false);
-        ActionButton("Speichern und starten",402,591,286,true).Click+=(s,e)=>Apply(true);
+        limit.SelectedIndex=filter.SelectedIndex=bias.SelectedIndex=0;
+        sample=Toggle("Sample Shading",32,178);sample.Checked=false;
+        Caption("Experimentell · Wirkt nur bei aktivem MSAA.",257,183,432);
+        var hint=Caption("",32,218,656);
+        limit.EnabledChanged+=(s,e)=>hint.Text=limit.Enabled?"Erst im Hauptmenü speichern, um die Änderungen zu sichern.":"FPS-Limit, Filter und Sample Shading benötigen geprüftes DXVK 3.2.1.";
+        hint.Text="Erst im Hauptmenü speichern, um die Änderungen zu sichern.";
+        ActionButton("Abbrechen",32,264,185,false).Click+=(s,e)=>CloseGraphics(false);
+        ActionButton("Übernehmen",486,264,202,true).Click+=(s,e)=>CloseGraphics(true);
         FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
         profiles.SelectedIndexChanged+=(s,e)=>{if(!loading) ReadProfile();};
         string initial=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");

@@ -2,6 +2,8 @@
 
 ## 0.1.3
 
+Die kompaktere Hauptansicht zeigt Spielordner, Profil und Auflösung. Die sieben weiteren Grafikoptionen stehen unter **Grafikeinstellungen**. Das neue Yager-Reforged-Logo und das Flugzeugmotiv sind im Launcher eingebettet.
+
 Der Launcher fordert Windows XP SP3 bei jedem Spielstart automatisch an. Die bisherige Checkbox entfällt. Alte Profile und Grafikeinstellungen bleiben erhalten.
 
 ## 0.1.2
