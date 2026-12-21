@@ -15,9 +15,9 @@ if (!$Package) {return}
 New-Item -ItemType Directory dist -ErrorAction Stop | Out-Null
 $zip = "yager-reforged-$Version-windows-x64.zip"
 $setup = "Yager-Reforged-$Version-Setup.exe"
-Compress-Archive -Path build\Yager-Reforged.exe,README.md,TEST.md,Prepare.ps1,Set-Resolution.ps1,CHANGELOG.md -DestinationPath "dist\$zip"
+Compress-Archive -Path build\Yager-Reforged.exe,README.md,TEST.md,HUD.md,Prepare.ps1,Set-Resolution.ps1,CHANGELOG.md -DestinationPath "dist\$zip"
 Expand-Archive "dist\$zip" -DestinationPath build\check
-if ((Get-FileHash build\check\Yager-Reforged.exe).Hash -ne (Get-FileHash build\Yager-Reforged.exe).Hash -or (Get-ChildItem build\check -Recurse -File).Count -ne 6) {throw 'Portable archive mismatch'}
+if ((Get-FileHash build\check\Yager-Reforged.exe).Hash -ne (Get-FileHash build\Yager-Reforged.exe).Hash -or (Get-ChildItem build\check -Recurse -File).Count -ne 7 -or !(Test-Path build\check\HUD.md)) {throw 'Portable archive mismatch'}
 $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (!(Test-Path $compiler)) {$compiler=(Get-Command ISCC.exe).Source}
 & $compiler "/DReleaseVersion=$Version" setup.iss
