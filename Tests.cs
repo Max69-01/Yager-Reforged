@@ -12,10 +12,45 @@ internal class Tests {
         throw new Exception(name);
     }
     [STAThread] public static void Main(string[] args) {
+        if(args[0]=="--window-fixture"){
+            string signal=args[1];
+            using(var window=new Form{Text="Yager process test",ShowInTaskbar=false,Opacity=0,StartPosition=FormStartPosition.Manual,Left=-3000}){
+                window.Show();
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                while(clock.ElapsedMilliseconds<15000 && !File.Exists(signal)) {
+                    Application.DoEvents();System.Threading.Thread.Sleep(20);
+                }
+                window.Close();
+                if(args[2]=="hang")System.Threading.Thread.Sleep(15000);
+            }
+            return;
+        }
         Check(Settings.Version==args[0],"version");
+        var history=new GameSession.WindowHistory();
+        Check(!history.Ready(false,0,60000) && !history.Ready(false,90000,GameSession.GraceMs),"no cleanup during startup");
+        history.Ready(true,90001,GameSession.GraceMs);
+        Check(!history.Ready(false,91000,GameSession.GraceMs) && !history.Ready(false,150999,GameSession.GraceMs),"window grace period");
+        Check(!history.Ready(true,151000,GameSession.GraceMs) && !history.Ready(false,152000,GameSession.GraceMs) &&
+            history.Ready(false,212000,GameSession.GraceMs),"window return resets grace period");
         var root=Path.Combine(Path.GetTempPath(),"Yager Test "+Guid.NewGuid());
         Directory.CreateDirectory(Path.Combine(root,"savegames","101"));
         try {
+            string signal=Path.Combine(root,"close");
+            Func<string,System.Diagnostics.ProcessStartInfo> fixture=mode=>new System.Diagnostics.ProcessStartInfo(
+                Application.ExecutablePath,"--window-fixture \""+signal+"\" "+mode){UseShellExecute=false,CreateNoWindow=true};
+            using(var normal=new GameSession(fixture("normal")))
+            using(var stuck=new GameSession(fixture("hang"))){
+                if(System.Threading.SpinWait.SpinUntil(()=>{stuck.Orphaned(200);return stuck.SawWindow;},5000)){
+                    File.WriteAllText(signal,"");
+                    Check(System.Threading.SpinWait.SpinUntil(()=>normal.Exited,5000) && !normal.StopIfOrphaned(0),"normal process exit");
+                    using(var unrelated=System.Diagnostics.Process.Start(fixture("hang"))){
+                        try {
+                            Check(System.Threading.SpinWait.SpinUntil(()=>stuck.Orphaned(200),5000) && stuck.StopIfOrphaned(200) &&
+                                System.Threading.SpinWait.SpinUntil(()=>stuck.Exited,3000) && !unrelated.HasExited,"only tracked orphan stopped");
+                        } finally {if(!unrelated.HasExited)unrelated.Kill();unrelated.WaitForExit(3000);}
+                    }
+                } else throw new Exception("Test window not detected");
+            }
             File.WriteAllText(Settings.Exe(root),"fixture");
             var files=Settings.Files(root,"101");
             string cfg="# Größe\r\nset CFG_GFX_RESX 800\r\nset CFG_GFX_RESY 600\r\nset CFG_GFX_VSYNC 0\r\nset CFG_GFX_DETAILMAP 1\r\nset CFG_GFX_SHADOWS 1\r\nset FOV 90\r\n";

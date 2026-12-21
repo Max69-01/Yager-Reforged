@@ -1,5 +1,8 @@
 # Vorschau 0.2.0
 
+- Aus einer Mission regulär beenden. Im Taskmanager unter Details prüfen, ob die angezeigte PID von yager_sse.exe verschwindet. Bei einem Hänger mit geschlossenem Fenster den Launcher offen lassen. Nach rund 60 Sekunden muss nur diese PID verschwinden. Danach erneut starten.
+- Minimieren und Alt-Tab für mehr als eine Minute testen. Das Spiel muss weiterlaufen. Einen Menüwechsel und die Rückkehr aus einer Mission prüfen. Beim Schließen des Launchers während des Spiels die Rückfrage mit Nein beantworten und die weitere Überwachung prüfen.
+
 - Mit bisherigen Einstellungen starten. Die FPS-Anzeige ist zunächst aus. Ohne bestätigtes DXVK bleibt der Schalter gesperrt.
 - Mit DXVK die Anzeige einschalten, abbrechen und kontrollieren. Danach übernehmen, speichern und Launcher neu öffnen. Mit und ohne FPS-Limit starten. Im Menü und in der Mission auf sichtbare FPS und freie Sicht auf die Instrumente achten. Nach dem Ausschalten und Neustart darf kein Zähler bleiben.
 - Die 2K-Testkopie nach HUD.md mit der Originaldarstellung vergleichen. Auch mit FPS-Zähler prüfen.

@@ -127,7 +127,40 @@ internal class Launcher : Form {
         using(var stream=typeof(Launcher).Assembly.GetManifestResourceStream("Header.jpg"))
         using(var image=Image.FromStream(stream)) return new Bitmap(image);
     }
+    readonly Timer monitor=new Timer{Interval=1000};
+    GameSession session;
+    bool stopRequested;
+    void CheckGame() {
+        if(session==null)return;
+        try {
+            if(session.Exited) {
+                monitor.Stop();
+                session.Dispose();session=null;
+                status.Text=stopRequested?"Hängender Spielprozess nach 60 Sekunden ohne Fenster beendet.":"Yager wurde beendet.";
+                stopRequested=false;
+            } else if(!stopRequested && session.Orphaned(GameSession.GraceMs)) {
+                stopRequested=session.StopIfOrphaned(GameSession.GraceMs);
+                if(stopRequested)status.Text="Spielprozess wird beendet …";
+            }
+        } catch(Exception ex) {
+            status.Text="Spielprozess konnte nicht geprüft oder beendet werden. "+ex.Message;
+        }
+    }
+    void CheckIdle() {
+        CheckGame();
+        if(session!=null)throw new IOException("Yager läuft noch. Nach 60 Sekunden ohne Spielfenster wird diese Instanz beendet.");
+        foreach(var name in new[]{"yager_sse","yager"}){
+            var games=Process.GetProcessesByName(name);
+            try {
+                if(games.Any(p=>!p.HasExited))throw new IOException("Eine andere Yager-Instanz läuft. Bitte zuerst beenden.");
+            } finally {foreach(var game in games)game.Dispose();}
+        }
+    }
     protected override void Dispose(bool disposing) {
+        if(disposing){
+            monitor.Dispose();
+            if(session!=null){session.Dispose();session=null;}
+        }
         if(disposing && banner!=null)banner.Dispose();
         base.Dispose(disposing);
     }
@@ -242,7 +275,13 @@ internal class Launcher : Form {
         ActionButton("HUD 2K testen …",235,264,232,false).Click+=(s,e)=>Setup(true);
         ActionButton("Abbrechen",32,264,185,false).Click+=(s,e)=>CloseGraphics(false);
         ActionButton("Übernehmen",486,264,202,true).Click+=(s,e)=>CloseGraphics(true);
-        FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
+        monitor.Tick+=(s,e)=>CheckGame();
+        FormClosing+=(s,e)=>{
+            if(busy){e.Cancel=true;return;}
+            if(e.CloseReason==CloseReason.UserClosing && session!=null && !session.Exited)
+                e.Cancel=MessageBox.Show(this,"Yager läuft noch. Wenn du den Launcher schließt, endet die automatische Prozessüberwachung. Launcher trotzdem schließen?",
+                    "Yager läuft",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes;
+        };
         profiles.SelectedIndexChanged+=(s,e)=>{if(!loading) ReadProfile();};
         string initial=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
         string prepared=initial; bool migrated=false; try {if(File.Exists(prefs)){
@@ -293,7 +332,7 @@ internal class Launcher : Form {
     }
     async void Setup(bool hud=false) {
         try {
-            if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0) throw new IOException("Bitte Yager zuerst beenden.");
+            CheckIdle();
             string source=path.Text;
             if(hud) {
                 if(!Settings.Vulkan(source))throw new IOException("Zuerst eine geprüfte Vulkan-Kopie auswählen.");
@@ -331,7 +370,7 @@ internal class Launcher : Form {
     }
     void Apply(bool start) {
         try {
-            if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0)throw new IOException("Bitte Yager zuerst beenden.");
+            CheckIdle();
             string root=path.Text;
             var files=Settings.Files(root,Profile);
             if(start) {
@@ -344,7 +383,12 @@ internal class Launcher : Form {
             Settings.Save(files,resolution.Text,vsync.Checked,shadow.Checked,detail.Checked);
             Remember();
             status.Text="Gespeichert. Geänderte Dateien wurden im Spielordner gesichert.";
-            if(start) {Process.Start(Settings.Launch(root,limit.Text,filter.Text,bias.Text,sample.Checked,showFps.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
+            if(start) {
+                session=new GameSession(Settings.Launch(root,limit.Text,filter.Text,bias.Text,sample.Checked,showFps.Checked));
+                stopRequested=false;
+                monitor.Start();
+                status.Text="Yager gestartet (PID "+session.Id+"). Nach 60 Sekunden ohne Spielfenster wird der Prozess beendet.";
+            }
         }catch(Exception ex){status.Text=ex.Message;}
     }
     [STAThread] public static void Main() {

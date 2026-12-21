@@ -5,9 +5,9 @@ Set-Location $PSScriptRoot
 $cs = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $flags = '/nologo','/warnaserror+','/warn:4','/optimize+','/platform:x64','/resource:Header.jpg,Header.jpg','/codepage:65001'
 New-Item -ItemType Directory -Force build | Out-Null
-& $cs @flags /target:winexe /win32manifest:launcher.manifest /out:build\Yager-Reforged.exe Launcher.cs VulkanSetup.cs Hud.cs
+& $cs @flags /target:winexe /win32manifest:launcher.manifest /out:build\Yager-Reforged.exe Launcher.cs VulkanSetup.cs Hud.cs GameSession.cs
 if ($LASTEXITCODE) {throw 'Compile failed'}
-& $cs @flags /target:exe /main:Tests /out:build\Tests.exe Launcher.cs VulkanSetup.cs Hud.cs Tests.cs
+& $cs @flags /target:exe /main:Tests /out:build\Tests.exe Launcher.cs VulkanSetup.cs Hud.cs GameSession.cs Tests.cs
 if ($LASTEXITCODE) {throw 'Test compilation failed'}
 & .\build\Tests.exe $Version
 if ($LASTEXITCODE) {throw 'Tests failed'}

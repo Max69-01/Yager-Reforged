@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- Der offene Launcher beendet eine selbst gestartete Yager-Instanz, wenn nach dem Schließen des Spielfensters 60 Sekunden lang kein Fenster zurückkehrt. Minimierte und separat gestartete Spiele bleiben erhalten.
+
 - Unter Grafikeinstellungen lässt sich die FPS-Anzeige von DXVK unabhängig vom FPS-Limit ein- und ausschalten.
 - Der experimentelle HUD-Test skaliert drei Symboltexturen auf 2048 × 1024 in einer separaten Kopie. Die Darstellung im Spiel ist noch zu prüfen.
 
