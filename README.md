@@ -15,7 +15,8 @@
 1. Yager beenden. Spielstände sichern. Unter **Ordner wählen** die eigene Installation mit yager_sse.exe, binkw32.dll, config.ysc sowie Data, Movies und Music auswählen. Falls config.ysc fehlt, das Spiel zunächst einmal einrichten.
 2. **Vulkan einrichten** wählen. Falls eine Vulkan-Testkopie existiert, die Quelle mit den gewünschten Spielständen auswählen. Es wird nur diese Quelle kopiert. Für das getestete Spiel rund 6 GB freien Speicher vorsehen.
 3. Im Dialog den Namen eines neuen Zielordners angeben. Bei vorhandener MagiPacks-Installation wird C:\MagiPacks\Yager Reforged vorgeschlagen. Das Ziel darf noch nicht existieren. Die Quelle bleibt erhalten. Der Launcher merkt sich die neue Kopie nach erfolgreicher Prüfung.
-4. Profil und Auflösung kontrollieren, dann **Speichern und starten**. Für den ersten Vergleich Anisotropie 8 wählen, Mip-LOD auf Standard belassen und Sample Shading ausschalten. Bei Darstellungsproblemen auf Standard zurückstellen.
+4. Profil und Auflösung kontrollieren. Unter **Grafikeinstellungen** stehen Schatten, Detailtexturen und VSync bereit. Mit geprüftem DXVK kommen FPS-Limit, Anisotropie, Mip-LOD und Sample Shading hinzu. Für den ersten Vergleich Anisotropie 8 wählen, Mip-LOD auf Standard belassen und Sample Shading ausschalten.
+5. **Übernehmen** kehrt zur Hauptansicht zurück. **Abbrechen** oder Esc verwirft Änderungen im Untermenü. In der Hauptansicht **Speichern** oder **Speichern und starten** wählen.
 
 Die Vulkan-Einrichtung verwendet die geprüften x32-Bibliotheken aus der Quelle, alternativ dxvk-3.2.1.tar.gz aus Downloads oder das [offizielle Archiv](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Eine abweichende Prüfsumme stoppt die Einrichtung. DXVK wird lokal im Spielordner bereitgestellt. Bereits vorbereitete Kopien lassen sich direkt über **Ordner wählen** verwenden.
 

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
 Set-Location $PSScriptRoot
 $cs = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$flags = '/nologo','/warnaserror+','/warn:4','/optimize+','/platform:x64','/codepage:65001'
+$flags = '/nologo','/warnaserror+','/warn:4','/optimize+','/platform:x64','/resource:Header.jpg,Header.jpg','/codepage:65001'
 New-Item -ItemType Directory -Force build | Out-Null
 & $cs @flags /target:winexe /win32manifest:launcher.manifest /out:build\Yager-Reforged.exe Launcher.cs VulkanSetup.cs
 if ($LASTEXITCODE) {throw 'Compile failed'}

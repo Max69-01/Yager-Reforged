@@ -1,5 +1,6 @@
 # Version 0.1.3 · Abnahme unter Windows 11
 
+- In beiden Ansichten auf ein lesbares Logo über dem Flugzeugmotiv achten. Unter Grafikeinstellungen Schatten und FPS-Limit ändern, mit Esc verwerfen und erneut öffnen. Danach übernehmen, speichern und nach einem Neustart kontrollieren. Ohne geprüftes DXVK müssen die vier DXVK-Optionen gesperrt bleiben.
 - Ein Profil mit früher deaktivierter XP-Option laden. Die Checkbox muss fehlen. Profil, FPS-Limit und Texturfilter müssen erhalten bleiben. Beim Spielstart mit und ohne Vulkan muss der Spielprozess "__COMPAT_LAYER=WINXPSP3" erhalten.
 - In einem neuen Ordner **Vulkan einrichten** testen. Quellprofil und Spielstände vorab sichern. Ein bereits existierendes Ziel muss abgewiesen werden. Beim nächsten Start müssen der neue Ordner und das ausgewählte Profil erhalten bleiben.
 - Im neuen Ordner nach dem Start den Zeitstempel von yager_sse_d3d9.log prüfen. Auf DXVK 3.2.1, die verwendete GPU, die effektive Konfiguration und die tatsächliche Puffergröße achten. Das Menü kann auf 800 × 600 wechseln. In der Mission sollte die eingestellte Auflösung zurückkehren.
