@@ -10,6 +10,18 @@
 
 **Ab 0.1.1** installiert das Setup standardmäßig nach C:\Program Files\Yager Reforged. Der Launcher fordert Administratorrechte an. Das Spiel und seine lokalen Bibliotheken übernehmen diese Rechte beim Start. Deshalb den angezeigten Pfad und die Herkunft der Dateien vor dem Bestätigen prüfen. Die Benutzerinstallation 0.1.0 hat einen separaten Deinstallationspfad.
 
+## Vorschau auf 0.2.0
+
+### Spiel beenden
+
+Den Launcher während des Spiels geöffnet lassen. Nach dem ersten erkannten Spielfenster prüft er jede Sekunde, ob der von ihm gestartete Prozess noch läuft. Wenn 60 Sekunden lang kein sichtbares oder minimiertes Fenster dieser Instanz mehr vorhanden ist, beendet er den Prozess zwangsweise. Ein zurückkehrendes Fenster setzt die Frist zurück. Beim normalen Beenden wartet der Launcher auf das Prozessende und ermöglicht dann einen Neustart.
+
+Bei einem ungewöhnlich langen fensterlosen Lade- oder Speichervorgang kann dabei ungespeicherter Fortschritt verloren gehen. Wer den Launcher nach Rückfrage schließt, beendet damit die Überwachung. Bereits vor dem Start verwaiste oder separat gestartete Prozesse bleiben unberührt.
+
+### Grafik
+
+Unter **Grafikeinstellungen** die Option **FPS im Spiel anzeigen** aktivieren, übernehmen und speichern. Die Anzeige ist standardmäßig aus und erfordert geprüftes DXVK 3.2.1. Der Launcher setzt beim nächsten Spielstart nur für den Spielprozess DXVK_HUD auf fps oder 0. Die Anzeige ist unabhängig vom FPS-Limit und funktioniert auch ohne die experimentelle [2K-HUD-Testkopie](HUD.md).
+
 ## Erste Schritte mit 0.1.3
 
 1. Yager beenden. Spielstände sichern. Unter **Ordner wählen** die eigene Installation mit yager_sse.exe, binkw32.dll, config.ysc sowie Data, Movies und Music auswählen. Falls config.ysc fehlt, das Spiel zunächst einmal einrichten.

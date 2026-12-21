@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 [assembly: AssemblyProduct("Yager Reforged")]
 [assembly: AssemblyTitle("Yager Reforged Launcher")]
 
@@ -73,12 +73,13 @@ internal static class Settings {
             }
         } catch { foreach(int i in done) File.Copy(files[i]+suffix,files[i],true); throw; }
     }
-    public static ProcessStartInfo Launch(string root,string fps,string af="Standard",string lod="Standard",bool samples=false) {
+    public static ProcessStartInfo Launch(string root,string fps,string af="Standard",string lod="Standard",bool samples=false,bool showFps=false) {
         string config=VulkanSetup.Options(fps,af,lod,samples);
         var info=new ProcessStartInfo(Exe(root)){WorkingDirectory=root,UseShellExecute=false};
         info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
         if(Vulkan(root)){
             info.EnvironmentVariables["DXVK_LOG_PATH"]=root;
+            info.EnvironmentVariables["DXVK_HUD"]=showFps?"fps":"0";
             if(config.Length>0)info.EnvironmentVariables["DXVK_CONFIG"]=config;
         }
         return info;
@@ -95,7 +96,7 @@ internal class Launcher : Form {
     readonly Color ink=Color.FromArgb(14,22,32), panel=Color.FromArgb(32,47,61), mint=Color.FromArgb(93,231,201), dim=Color.FromArgb(167,190,204);
     TextBox path;
     ComboBox resolution,profiles,limit,filter,bias;
-    CheckBox sample; bool busy;
+    CheckBox sample,showFps; bool busy;
     CheckBox vsync,shadow,detail;
     Label status;
     bool loading; string preferred="";
@@ -126,7 +127,40 @@ internal class Launcher : Form {
         using(var stream=typeof(Launcher).Assembly.GetManifestResourceStream("Header.jpg"))
         using(var image=Image.FromStream(stream)) return new Bitmap(image);
     }
+    readonly Timer monitor=new Timer{Interval=1000};
+    GameSession session;
+    bool stopRequested;
+    void CheckGame() {
+        if(session==null)return;
+        try {
+            if(session.Exited) {
+                monitor.Stop();
+                session.Dispose();session=null;
+                status.Text=stopRequested?"Hängender Spielprozess nach 60 Sekunden ohne Fenster beendet.":"Yager wurde beendet.";
+                stopRequested=false;
+            } else if(!stopRequested && session.Orphaned(GameSession.GraceMs)) {
+                stopRequested=session.StopIfOrphaned(GameSession.GraceMs);
+                if(stopRequested)status.Text="Spielprozess wird beendet …";
+            }
+        } catch(Exception ex) {
+            status.Text="Spielprozess konnte nicht geprüft oder beendet werden. "+ex.Message;
+        }
+    }
+    void CheckIdle() {
+        CheckGame();
+        if(session!=null)throw new IOException("Yager läuft noch. Nach 60 Sekunden ohne Spielfenster wird diese Instanz beendet.");
+        foreach(var name in new[]{"yager_sse","yager"}){
+            var games=Process.GetProcessesByName(name);
+            try {
+                if(games.Any(p=>!p.HasExited))throw new IOException("Eine andere Yager-Instanz läuft. Bitte zuerst beenden.");
+            } finally {foreach(var game in games)game.Dispose();}
+        }
+    }
     protected override void Dispose(bool disposing) {
+        if(disposing){
+            monitor.Dispose();
+            if(session!=null){session.Dispose();session=null;}
+        }
         if(disposing && banner!=null)banner.Dispose();
         base.Dispose(disposing);
     }
@@ -175,10 +209,10 @@ internal class Launcher : Form {
     }
     internal void OpenGraphics() {
         int fps=limit.SelectedIndex,af=filter.SelectedIndex,lod=bias.SelectedIndex;
-        bool v=vsync.Checked,s=shadow.Checked,d=detail.Checked,a=sample.Checked;
+        bool v=vsync.Checked,s=shadow.Checked,d=detail.Checked,a=sample.Checked,show=showFps.Checked;
         undoGraphics=()=>{
             limit.SelectedIndex=fps;filter.SelectedIndex=af;bias.SelectedIndex=lod;
-            vsync.Checked=v;shadow.Checked=s;detail.Checked=d;sample.Checked=a;
+            vsync.Checked=v;shadow.Checked=s;detail.Checked=d;sample.Checked=a;showFps.Checked=show;
         };
         home.Hide(); graphicsPage.Show(); shadow.Focus();
     }
@@ -233,13 +267,21 @@ internal class Launcher : Form {
         filter.Items.AddRange(VulkanSetup.Filters);bias.Items.AddRange(VulkanSetup.Bias);
         limit.SelectedIndex=filter.SelectedIndex=bias.SelectedIndex=0;
         sample=Toggle("Sample Shading",32,178);sample.Checked=false;
-        Caption("Experimentell · Wirkt nur bei aktivem MSAA.",257,183,432);
+        Caption("Nur bei aktivem MSAA",257,183,205);
+        showFps=Toggle("FPS im Spiel anzeigen",486,178);showFps.Checked=false;
         var hint=Caption("",32,218,656);
-        limit.EnabledChanged+=(s,e)=>hint.Text=limit.Enabled?"Erst im Hauptmenü speichern, um die Änderungen zu sichern.":"FPS-Limit, Filter und Sample Shading benötigen geprüftes DXVK 3.2.1.";
+        limit.EnabledChanged+=(s,e)=>hint.Text=limit.Enabled?"Erst im Hauptmenü speichern, um die Änderungen zu sichern.":"FPS-Anzeige, Limit, Filter und Sample Shading benötigen geprüftes DXVK 3.2.1.";
         hint.Text="Erst im Hauptmenü speichern, um die Änderungen zu sichern.";
+        ActionButton("HUD 2K testen …",235,264,232,false).Click+=(s,e)=>Setup(true);
         ActionButton("Abbrechen",32,264,185,false).Click+=(s,e)=>CloseGraphics(false);
         ActionButton("Übernehmen",486,264,202,true).Click+=(s,e)=>CloseGraphics(true);
-        FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
+        monitor.Tick+=(s,e)=>CheckGame();
+        FormClosing+=(s,e)=>{
+            if(busy){e.Cancel=true;return;}
+            if(e.CloseReason==CloseReason.UserClosing && session!=null && !session.Exited)
+                e.Cancel=MessageBox.Show(this,"Yager läuft noch. Wenn du den Launcher schließt, endet die automatische Prozessüberwachung. Launcher trotzdem schließen?",
+                    "Yager läuft",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes;
+        };
         profiles.SelectedIndexChanged+=(s,e)=>{if(!loading) ReadProfile();};
         string initial=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
         string prepared=initial; bool migrated=false; try {if(File.Exists(prefs)){
@@ -252,6 +294,7 @@ internal class Launcher : Form {
             if(lines.Length>5 && filter.Items.Contains(lines[5]))filter.SelectedItem=lines[5];
             if(lines.Length>6 && bias.Items.Contains(lines[6]))bias.SelectedItem=lines[6];
             if(lines.Length>7)sample.Checked=lines[7]=="True";
+            showFps.Checked=lines.Length>8 && lines[8]=="True";
             // Line 3 is reserved for older launchers. XP SP3 is always requested.
         }}catch(IOException){ }
         string permanent=@"C:\MagiPacks\Yager Reforged";
@@ -270,7 +313,7 @@ internal class Launcher : Form {
                 if(Regex.IsMatch(id,@"^[0-9]+$") && File.Exists(Path.Combine(dir,id+".ysc")))profiles.Items.Add(id);
             }
             profiles.SelectedIndex=profiles.Items.Contains(preferred)?profiles.Items.IndexOf(preferred):(profiles.Items.Count>1?1:0);
-            filter.Enabled=bias.Enabled=sample.Enabled=limit.Enabled=root!="" && Settings.Vulkan(root);
+            showFps.Enabled=filter.Enabled=bias.Enabled=sample.Enabled=limit.Enabled=root!="" && Settings.Vulkan(root);
         }catch(Exception ex){status.Text=ex.Message;return;}finally{loading=false;}
         ReadProfile();
     }
@@ -285,12 +328,17 @@ internal class Launcher : Form {
         } catch(Exception ex){status.Text=ex.Message;}
     }
     void Remember() {
-        Settings.Remember(prefs,new[]{path.Text,limit.Text,"True",profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString()});
+        Settings.Remember(prefs,new[]{path.Text,limit.Text,"True",profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString(),showFps.Checked.ToString()});
     }
-    async void Setup() {
+    async void Setup(bool hud=false) {
         try {
-            if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0) throw new IOException("Bitte Yager zuerst beenden.");
+            CheckIdle();
             string source=path.Text;
+            if(hud) {
+                if(!Settings.Vulkan(source))throw new IOException("Zuerst eine geprüfte Vulkan-Kopie auswählen.");
+                if(MessageBox.Show(this,"Separate Testkopie mit HUD-Texturen in 2048 × 1024 anlegen? Etwa 6 GB Speicher erforderlich. Das Laden im Spiel ist noch nicht bestätigt. Gespeicherte Profile und Spielstände werden kopiert. Die Ordnerauswahl bleibt unverändert.","Experiment · HUD-Texturen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+                CloseGraphics(true);
+            }
             string prepared=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
             if(!Settings.Vulkan(source) && Settings.Vulkan(prepared) && File.Exists(Settings.Exe(prepared))) {
                 var choice=MessageBox.Show(this,"Vorhandene Vulkan-Kopie mit Spielständen übernehmen?\n"+prepared+"\n\nNein verwendet den ausgewählten Spielordner.","Quelle wählen",MessageBoxButtons.YesNoCancel);
@@ -299,7 +347,7 @@ internal class Launcher : Form {
             }
             Settings.Files(source,"");
             string dest;
-            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName="Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
+            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName=hud?"Yager HUD 2K":"Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
                 if(f.ShowDialog()!=DialogResult.OK)return;
                 dest=f.FileName;
             }
@@ -307,7 +355,12 @@ internal class Launcher : Form {
             string origin=Settings.Vulkan(source)?"Geprüfte DXVK-Dateien übernehmen.":(File.Exists(archive)?"DXVK aus Downloads prüfen.":"DXVK 3.2.1 von GitHub herunterladen und prüfen.");
             if(MessageBox.Show(this,source+"\n→ "+dest+"\n\n"+origin+"\nQuelle bleibt erhalten. Nur vertrauenswürdige Spielordner verwenden.","Vulkan-Kopie anlegen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
             busy=true;Enabled=false;
-            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg))));
+            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg)),hud));
+            if(hud) {
+                status.Text="HUD-Testkopie erstellt. Über Ordner wählen öffnen.";
+                MessageBox.Show(this,dest+"\n\nFür den Test über Ordner wählen öffnen. Zur Rückkehr den bisherigen Ordner wählen. Spielstände werden nicht synchronisiert.","HUD-Testkopie");
+                return;
+            }
             preferred=File.Exists(Path.Combine(dest,@"savegames\101\101.ysc"))?"101":"";
             LoadRoot(dest);
             Remember();
@@ -317,7 +370,7 @@ internal class Launcher : Form {
     }
     void Apply(bool start) {
         try {
-            if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0)throw new IOException("Bitte Yager zuerst beenden.");
+            CheckIdle();
             string root=path.Text;
             var files=Settings.Files(root,Profile);
             if(start) {
@@ -330,7 +383,12 @@ internal class Launcher : Form {
             Settings.Save(files,resolution.Text,vsync.Checked,shadow.Checked,detail.Checked);
             Remember();
             status.Text="Gespeichert. Geänderte Dateien wurden im Spielordner gesichert.";
-            if(start) {Process.Start(Settings.Launch(root,limit.Text,filter.Text,bias.Text,sample.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
+            if(start) {
+                session=new GameSession(Settings.Launch(root,limit.Text,filter.Text,bias.Text,sample.Checked,showFps.Checked));
+                stopRequested=false;
+                monitor.Start();
+                status.Text="Yager gestartet (PID "+session.Id+"). Nach 60 Sekunden ohne Spielfenster wird der Prozess beendet.";
+            }
         }catch(Exception ex){status.Text=ex.Message;}
     }
     [STAThread] public static void Main() {

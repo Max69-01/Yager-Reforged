@@ -68,7 +68,7 @@ internal static class VulkanSetup {
         using(var p=Process.Start(info)){p.WaitForExit();if(p.ExitCode!=0)throw new IOException("Entpacken fehlgeschlagen.");}
         File.Delete(package);
     }
-    public static void Install(string source,string destination,string archive,Action<string> progress) {
+    public static void Install(string source,string destination,string archive,Action<string> progress,bool hud=false) {
         source=Path.GetFullPath(source).TrimEnd('\\');
         destination=Path.GetFullPath(destination);
         if(destination.StartsWith(source+"\\",StringComparison.OrdinalIgnoreCase)||Directory.Exists(destination)||File.Exists(destination))
@@ -76,7 +76,7 @@ internal static class VulkanSetup {
         if(destination.StartsWith(@"\\"))throw new IOException("Bitte ein lokales Laufwerk wählen.");
         var files=Files(source);
         var drive=new DriveInfo(Path.GetPathRoot(destination));
-        if(drive.AvailableFreeSpace<files.Sum(f=>new FileInfo(f).Length)+128L*1024*1024)throw new IOException("Nicht genug freier Speicher.");
+        if(drive.AvailableFreeSpace<files.Sum(f=>new FileInfo(f).Length)+128L*1024*1024+(hud?Hud.ExtraBytes:0L))throw new IOException("Nicht genug freier Speicher.");
         string stage=destination+".partial-"+Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(stage);
         try {
@@ -90,6 +90,7 @@ internal static class VulkanSetup {
                 if(Hash(file)!=Hash(target))throw new IOException("Kopierfehler bei "+Path.GetFileName(file));
             }
             if(!Settings.Vulkan(stage))throw new InvalidDataException("DXVK-Dateien konnten nicht bestätigt werden.");
+            if(hud)Hud.PrepareStagedCopy(Path.Combine(stage,"Data"),progress);
             Directory.Move(stage,destination);
         } catch {
             try {Directory.Delete(stage,true);}catch(IOException){}catch(UnauthorizedAccessException){}

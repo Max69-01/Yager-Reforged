@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.2.0
+
+- Der offene Launcher beendet eine selbst gestartete Yager-Instanz, wenn nach dem Schließen des Spielfensters 60 Sekunden lang kein Fenster zurückkehrt. Minimierte und separat gestartete Spiele bleiben erhalten.
+
+- Unter Grafikeinstellungen lässt sich die FPS-Anzeige von DXVK unabhängig vom FPS-Limit ein- und ausschalten.
+- Der experimentelle HUD-Test skaliert drei Symboltexturen auf 2048 × 1024 in einer separaten Kopie. Die Anleitung HUD.md liegt beiden Paketen bei.
+
+**Teststand:** Die 2K-Texturen wurden in 22 Missionsarchiven geprüft, die FPS-Konfiguration mit und ohne Limit getestet und das Prozessende mit Testprogrammen simuliert. Die Sichtprüfung und der Test des Spielendes mit Yager stehen noch aus.
+
+**Hinweis zum Spielende:** Den Launcher für die Überwachung geöffnet lassen. Bleibt das Spiel etwa beim Laden oder Speichern nach dem ersten Fenster länger als 60 Sekunden ohne sichtbares oder minimiertes Fenster, kann das erzwungene Ende ungespeicherten Fortschritt kosten.
+
 ## 0.1.3
 
 Die kompaktere Hauptansicht zeigt Spielordner, Profil und Auflösung. Die sieben weiteren Grafikoptionen stehen unter **Grafikeinstellungen**. Das neue Yager-Reforged-Logo und das Flugzeugmotiv sind im Launcher eingebettet.
