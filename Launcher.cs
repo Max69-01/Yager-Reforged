@@ -237,6 +237,7 @@ internal class Launcher : Form {
         var hint=Caption("",32,218,656);
         limit.EnabledChanged+=(s,e)=>hint.Text=limit.Enabled?"Erst im Hauptmenü speichern, um die Änderungen zu sichern.":"FPS-Limit, Filter und Sample Shading benötigen geprüftes DXVK 3.2.1.";
         hint.Text="Erst im Hauptmenü speichern, um die Änderungen zu sichern.";
+        ActionButton("HUD 2× testen …",235,264,232,false).Click+=(s,e)=>Setup(true);
         ActionButton("Abbrechen",32,264,185,false).Click+=(s,e)=>CloseGraphics(false);
         ActionButton("Übernehmen",486,264,202,true).Click+=(s,e)=>CloseGraphics(true);
         FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
@@ -287,10 +288,15 @@ internal class Launcher : Form {
     void Remember() {
         Settings.Remember(prefs,new[]{path.Text,limit.Text,"True",profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString()});
     }
-    async void Setup() {
+    async void Setup(bool hud=false) {
         try {
             if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0) throw new IOException("Bitte Yager zuerst beenden.");
             string source=path.Text;
+            if(hud) {
+                if(!Settings.Vulkan(source))throw new IOException("Zuerst eine geprüfte Vulkan-Kopie auswählen.");
+                if(MessageBox.Show(this,"Separate Testkopie mit 2× HUD-Texturen anlegen? Etwa 6 GB Speicher erforderlich. Das Laden im Spiel ist noch nicht bestätigt. Gespeicherte Profile und Spielstände werden kopiert. Die Ordnerauswahl bleibt unverändert.","Experiment · HUD-Texturen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+                CloseGraphics(true);
+            }
             string prepared=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
             if(!Settings.Vulkan(source) && Settings.Vulkan(prepared) && File.Exists(Settings.Exe(prepared))) {
                 var choice=MessageBox.Show(this,"Vorhandene Vulkan-Kopie mit Spielständen übernehmen?\n"+prepared+"\n\nNein verwendet den ausgewählten Spielordner.","Quelle wählen",MessageBoxButtons.YesNoCancel);
@@ -299,7 +305,7 @@ internal class Launcher : Form {
             }
             Settings.Files(source,"");
             string dest;
-            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName="Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
+            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName=hud?"Yager HUD 2x":"Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
                 if(f.ShowDialog()!=DialogResult.OK)return;
                 dest=f.FileName;
             }
@@ -307,7 +313,12 @@ internal class Launcher : Form {
             string origin=Settings.Vulkan(source)?"Geprüfte DXVK-Dateien übernehmen.":(File.Exists(archive)?"DXVK aus Downloads prüfen.":"DXVK 3.2.1 von GitHub herunterladen und prüfen.");
             if(MessageBox.Show(this,source+"\n→ "+dest+"\n\n"+origin+"\nQuelle bleibt erhalten. Nur vertrauenswürdige Spielordner verwenden.","Vulkan-Kopie anlegen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
             busy=true;Enabled=false;
-            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg))));
+            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg)),hud));
+            if(hud) {
+                status.Text="HUD-Testkopie erstellt. Über Ordner wählen öffnen.";
+                MessageBox.Show(this,dest+"\n\nFür den Test über Ordner wählen öffnen. Zur Rückkehr den bisherigen Ordner wählen. Spielstände werden nicht synchronisiert.","HUD-Testkopie");
+                return;
+            }
             preferred=File.Exists(Path.Combine(dest,@"savegames\101\101.ysc"))?"101":"";
             LoadRoot(dest);
             Remember();
