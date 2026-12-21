@@ -36,14 +36,15 @@ internal class Tests {
             }
             Check(!Settings.Vulkan(root),"standard mode");
             foreach(string n in new[]{"d3d8.dll","d3d9.dll"})File.WriteAllText(Path.Combine(root,n),"fixture");
-            var launch=Settings.Launch(root,"60",true);
+            var launch=Settings.Launch(root,"60");
             Check(launch.FileName==Settings.Exe(root) && launch.WorkingDirectory==root && !Settings.Vulkan(root) && !launch.EnvironmentVariables.ContainsKey("DXVK_CONFIG") && launch.EnvironmentVariables["__COMPAT_LAYER"]=="WINXPSP3","process settings");
             Check(!Settings.PreferPrepared(root,root,true),"unverified DLLs never trigger migration");
             Check(!Settings.PreferPrepared(root,root,false),"explicit path preserved");
             string real=Environment.GetEnvironmentVariable("YAGER_TEST_VULKAN");
             if(!String.IsNullOrEmpty(real)) {
                 Check(Settings.PreferPrepared(@"C:\MagiPacks\Yager",real,true),"legacy preference migration");
-                var vk=Settings.Launch(real,"60",true);
+                var vk=Settings.Launch(real,"60");
+                Check(vk.EnvironmentVariables["__COMPAT_LAYER"]=="WINXPSP3","automatic XP SP3 with Vulkan");
                 Check(vk.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60" && vk.EnvironmentVariables["DXVK_LOG_PATH"]==real,"verified DXVK settings");
             }
             Check(VulkanSetup.Options("Aus","Standard","Standard",false)=="","default settings");
@@ -72,7 +73,10 @@ internal class Tests {
                 VulkanSetup.Install(output,copy,bad,s=>{});
                 Check(Settings.Vulkan(copy)&&File.Exists(Path.Combine(output,"config.ysc")),"offline transfer keeps source");
             }
-            using(var form=new Launcher()) Check(form.Controls.OfType<Button>().Count()==4,"launcher smoke test");
+            using(var form=new Launcher()) {
+                Check(form.Controls.OfType<Button>().Count()==4,"launcher smoke test");
+                Check(!form.Controls.OfType<CheckBox>().Any(c=>c.Text.Contains("XP SP3")),"no XP SP3 checkbox");
+            }
         } finally {Directory.Delete(root,true);}
     }
 }

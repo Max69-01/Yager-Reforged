@@ -1,5 +1,6 @@
-# Version 0.1.2 · Abnahme unter Windows 11
+# Version 0.1.3 · Abnahme unter Windows 11
 
+- Ein Profil mit früher deaktivierter XP-Option laden. Die Checkbox muss fehlen. Profil, FPS-Limit und Texturfilter müssen erhalten bleiben. Beim Spielstart mit und ohne Vulkan muss der Spielprozess "__COMPAT_LAYER=WINXPSP3" erhalten.
 - In einem neuen Ordner **Vulkan einrichten** testen. Quellprofil und Spielstände vorab sichern. Ein bereits existierendes Ziel muss abgewiesen werden. Beim nächsten Start müssen der neue Ordner und das ausgewählte Profil erhalten bleiben.
 - Im neuen Ordner nach dem Start den Zeitstempel von yager_sse_d3d9.log prüfen. Auf DXVK 3.2.1, die verwendete GPU, die effektive Konfiguration und die tatsächliche Puffergröße achten. Das Menü kann auf 800 × 600 wechseln. In der Mission sollte die eingestellte Auflösung zurückkehren.
 - Erst Standard, dann 8× Anisotropie testen. Bei gleicher Kameraposition auf Boden, Wasser und HUD achten. Negative Mip-LOD-Werte können Schärfe und Flimmern verstärken. Clamp und negativer Bias sind Alternativen. Sample Shading setzt aktives MSAA voraus und kann Leistung kosten.

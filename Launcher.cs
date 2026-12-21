@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
 [assembly: AssemblyProduct("Yager Reforged")]
 [assembly: AssemblyTitle("Yager Reforged Launcher")]
 
@@ -73,10 +73,10 @@ internal static class Settings {
             }
         } catch { foreach(int i in done) File.Copy(files[i]+suffix,files[i],true); throw; }
     }
-    public static ProcessStartInfo Launch(string root,string fps,bool xp,string af="Standard",string lod="Standard",bool samples=false) {
+    public static ProcessStartInfo Launch(string root,string fps,string af="Standard",string lod="Standard",bool samples=false) {
         string config=VulkanSetup.Options(fps,af,lod,samples);
         var info=new ProcessStartInfo(Exe(root)){WorkingDirectory=root,UseShellExecute=false};
-        if(xp)info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
+        info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
         if(Vulkan(root)){
             info.EnvironmentVariables["DXVK_LOG_PATH"]=root;
             if(config.Length>0)info.EnvironmentVariables["DXVK_CONFIG"]=config;
@@ -96,7 +96,7 @@ internal class Launcher : Form {
     TextBox path;
     ComboBox resolution,profiles,limit,filter,bias;
     CheckBox sample; bool busy;
-    CheckBox vsync,shadow,detail,xp;
+    CheckBox vsync,shadow,detail;
     Label status;
     bool loading; string preferred="";
     string prefs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"YagerReforged","launcher.txt");
@@ -147,7 +147,7 @@ internal class Launcher : Form {
         foreach(string value in new[]{bounds.Width+"x"+bounds.Height,"800x600","1024x768","1280x720","1600x900","1920x1080","1920x1200","2560x1440","3440x1440","3840x2160"}.Distinct()) resolution.Items.Add(value);
         resolution.SelectedIndex=0;
         shadow=Toggle("Schatten",32,305); detail=Toggle("Detailtexturen",32,348);
-        vsync=Toggle("VSync",370,305); xp=Toggle("XP SP3 anfordern",370,348);
+        vsync=Toggle("VSync",370,305);
         Caption("Anisotropie · DXVK",32,393,210);Caption("Mip-LOD · DXVK",257,393,207);
         filter=ListAt(32,421,202);bias=ListAt(257,421,205);
         filter.Items.AddRange(VulkanSetup.Filters);bias.Items.AddRange(VulkanSetup.Bias);
@@ -171,7 +171,7 @@ internal class Launcher : Form {
             if(lines.Length>5 && filter.Items.Contains(lines[5]))filter.SelectedItem=lines[5];
             if(lines.Length>6 && bias.Items.Contains(lines[6]))bias.SelectedItem=lines[6];
             if(lines.Length>7)sample.Checked=lines[7]=="True";
-            if(lines.Length>2)xp.Checked=lines[2]=="True";
+            // Line 3 is reserved for older launchers. XP SP3 is always requested.
         }}catch(IOException){ }
         string permanent=@"C:\MagiPacks\Yager Reforged";
         if((migrated || !Directory.Exists(initial) || initial==prepared) && Settings.Vulkan(permanent) && File.Exists(Settings.Exe(permanent))){initial=permanent;migrated=false;}
@@ -204,7 +204,7 @@ internal class Launcher : Form {
         } catch(Exception ex){status.Text=ex.Message;}
     }
     void Remember() {
-        Settings.Remember(prefs,new[]{path.Text,limit.Text,xp.Checked.ToString(),profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString()});
+        Settings.Remember(prefs,new[]{path.Text,limit.Text,"True",profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString()});
     }
     async void Setup() {
         try {
@@ -249,7 +249,7 @@ internal class Launcher : Form {
             Settings.Save(files,resolution.Text,vsync.Checked,shadow.Checked,detail.Checked);
             Remember();
             status.Text="Gespeichert. Geänderte Dateien wurden im Spielordner gesichert.";
-            if(start) {Process.Start(Settings.Launch(root,limit.Text,xp.Checked,filter.Text,bias.Text,sample.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
+            if(start) {Process.Start(Settings.Launch(root,limit.Text,filter.Text,bias.Text,sample.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
         }catch(Exception ex){status.Text=ex.Message;}
     }
     [STAThread] public static void Main() {
