@@ -1,4 +1,15 @@
-# Windows 11 · Grafikvergleich
+# Version 0.1.2 · Abnahme unter Windows 11
+
+- In einem neuen Ordner **Vulkan einrichten** testen. Quellprofil und Spielstände vorab sichern. Ein bereits existierendes Ziel muss abgewiesen werden. Beim nächsten Start müssen der neue Ordner und das ausgewählte Profil erhalten bleiben.
+- Im neuen Ordner nach dem Start den Zeitstempel von yager_sse_d3d9.log prüfen. Auf DXVK 3.2.1, die verwendete GPU, die effektive Konfiguration und die tatsächliche Puffergröße achten. Das Menü kann auf 800 × 600 wechseln. In der Mission sollte die eingestellte Auflösung zurückkehren.
+- Erst Standard, dann 8× Anisotropie testen. Bei gleicher Kameraposition auf Boden, Wasser und HUD achten. Negative Mip-LOD-Werte können Schärfe und Flimmern verstärken. Clamp und negativer Bias sind Alternativen. Sample Shading setzt aktives MSAA voraus und kann Leistung kosten.
+- Keine automatische FSR-Skalierung. FSR benötigt zusätzliche Bildverarbeitung. Der bisherige Vollbildpfad wechselt beim Menü die Auflösung. Eine Skalierung des gesamten Bildes würde auch das HUD verändern. Native Ausgabe bleibt die Referenz.
+
+## Archivierter Vergleich über den Teststarter
+
+Die folgenden Schritte sind nur für den separaten Originalvergleich aus dem Repository erforderlich. Der neue Launcher benötigt den Teststarter nicht.
+
+## Windows 11 · Grafikvergleich
 
 [Fehlerbericht #2](https://github.com/Max69-01/Yager-Reforged/issues/2) · **Experiment**. DXVK unterstützt Windows [nicht offiziell](https://github.com/doitsujin/dxvk/wiki/Windows). Ein installierter Vulkan-Loader garantiert keine Treiberkompatibilität.
 

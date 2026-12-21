@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.1.2
+
+### Vulkan dauerhaft einrichten
+
+Wähle deine eigene Yager-Installation oder die vorhandene Vulkan-Testkopie. **Vulkan einrichten** übernimmt die benötigten Spieldaten, Konfigurationen und Spielstände in einen neuen Ordner. Wenn die geprüften Grafikbibliotheken fehlen, verwendet der Launcher das lokale Archiv oder lädt DXVK 3.2.1 nach Bestätigung von GitHub. Alle kopierten Dateien werden mit SHA-256 verglichen. Bestehende Zielordner werden abgelehnt.
+
+### Mehr Kontrolle über die Grafik
+
+- Anisotrope Filterung mit 2×, 4×, 8× oder 16× für schräge Texturflächen.
+- Mip-LOD für schärfere Texturen oder Clamp gegen Flimmern durch negative LOD-Werte.
+- Experimentelles Sample Shading bei bereits aktivem MSAA. Diese Option aktiviert kein MSAA.
+- Alle neuen Optionen sind standardmäßig neutral und lassen sich mit dem FPS-Limit kombinieren. Die Kameraeinstellungen bleiben erhalten.
+
+### Installation und Grenzen
+
+Windows 11 x64. Den bisherigen Launcher schließen, Setup.exe ausführen oder die portable ZIP entpacken. Beide Varianten sind unsigniert. Launcher und Spiel laufen mit Administratorrechten. Nur vertrauenswürdige Installationen verwenden. Keine Spieldaten enthalten. Das Setup allein verschiebt keine Spielstände.
+
+Die automatische Übernahme wurde mit Testdaten und dem geprüften DXVK-Archiv getestet. Nicht alle Grafikeinstellungen sind im Spiel erprobt. FSR 1.0, erzwungene MSAA-Stufen und zusätzliche Geometriedetails sind nicht enthalten. Siehe [Testanleitung](https://github.com/Max69-01/Yager-Reforged/blob/v0.1.2/TEST.md).
+
 ## 0.1.1
 
 ### Installation und Spielstart unter Windows 11
