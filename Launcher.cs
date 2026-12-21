@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
 [assembly: AssemblyProduct("Yager Reforged")]
 [assembly: AssemblyTitle("Yager Reforged Launcher")]
 
@@ -73,20 +73,29 @@ internal static class Settings {
             }
         } catch { foreach(int i in done) File.Copy(files[i]+suffix,files[i],true); throw; }
     }
-    public static ProcessStartInfo Launch(string root,string fps,bool xp) {
-        if(!new[]{"Aus","30","60","85","90","120","144","165"}.Contains(fps)) throw new ArgumentException("FPS prüfen.");
+    public static ProcessStartInfo Launch(string root,string fps,bool xp,string af="Standard",string lod="Standard",bool samples=false) {
+        string config=VulkanSetup.Options(fps,af,lod,samples);
         var info=new ProcessStartInfo(Exe(root)){WorkingDirectory=root,UseShellExecute=false};
-        if(xp) info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
-        if(Vulkan(root))info.EnvironmentVariables["DXVK_LOG_PATH"]=root;
-        if(Vulkan(root) && fps!="Aus") info.EnvironmentVariables["DXVK_CONFIG"]="d3d9.maxFrameRate = "+fps;
+        if(xp)info.EnvironmentVariables["__COMPAT_LAYER"]="WINXPSP3";
+        if(Vulkan(root)){
+            info.EnvironmentVariables["DXVK_LOG_PATH"]=root;
+            if(config.Length>0)info.EnvironmentVariables["DXVK_CONFIG"]=config;
+        }
         return info;
     }
+    public static void Remember(string file,string[] values) {
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        string temp=file+"."+Guid.NewGuid().ToString("N");
+        File.WriteAllLines(temp,values);
+        if(File.Exists(file)) File.Replace(temp,file,file+".previous");
+        else File.Move(temp,file);
+    }
 }
-
 internal class Launcher : Form {
     readonly Color ink=Color.FromArgb(14,22,32), panel=Color.FromArgb(32,47,61), mint=Color.FromArgb(93,231,201), dim=Color.FromArgb(167,190,204);
     TextBox path;
-    ComboBox resolution,profiles,limit;
+    ComboBox resolution,profiles,limit,filter,bias;
+    CheckBox sample; bool busy;
     CheckBox vsync,shadow,detail,xp;
     Label status;
     bool loading; string preferred="";
@@ -121,7 +130,7 @@ internal class Launcher : Form {
         Text="Yager Reforged   /   "+Settings.Version;
         Font=new Font("Segoe UI",10); BackColor=ink; ForeColor=Color.White;
         AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(720,550); FormBorderStyle=FormBorderStyle.FixedSingle;
+        ClientSize=new Size(720,665); FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen; DoubleBuffered=true;
         Caption("Y A G E R     /     REFORGED                                      v"+Settings.Version,32,20,440).ForeColor=mint;
         Add(new Label{Text="Flugvorbereitung",Font=new Font("Segoe UI",23,FontStyle.Bold),BackColor=Color.Transparent},30,45,435,52);
@@ -139,9 +148,17 @@ internal class Launcher : Form {
         resolution.SelectedIndex=0;
         shadow=Toggle("Schatten",32,305); detail=Toggle("Detailtexturen",32,348);
         vsync=Toggle("VSync",370,305); xp=Toggle("XP SP3 anfordern",370,348);
-        status=Add(new Label{ForeColor=mint},32,399,656,56);
-        ActionButton("Speichern",32,475,176,false).Click+=(s,e)=>Apply(false);
-        ActionButton("Speichern und starten",420,475,268,true).Click+=(s,e)=>Apply(true);
+        Caption("Anisotropie · DXVK",32,393,210);Caption("Mip-LOD · DXVK",257,393,207);
+        filter=ListAt(32,421,202);bias=ListAt(257,421,205);
+        filter.Items.AddRange(VulkanSetup.Filters);bias.Items.AddRange(VulkanSetup.Bias);
+        filter.SelectedIndex=bias.SelectedIndex=0;
+        sample=Toggle("Sample Shading",486,418);sample.Width=195;sample.Checked=false;
+        Caption("Experimentell · Sample Shading wirkt nur bei aktivem MSAA.",32,459,650);
+        status=Add(new Label{ForeColor=mint},32,502,656,69);
+        ActionButton("Vulkan einrichten",32,591,185,false).Click+=(s,e)=>Setup();
+        ActionButton("Speichern",229,591,145,false).Click+=(s,e)=>Apply(false);
+        ActionButton("Speichern und starten",402,591,286,true).Click+=(s,e)=>Apply(true);
+        FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
         profiles.SelectedIndexChanged+=(s,e)=>{if(!loading) ReadProfile();};
         string initial=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
         string prepared=initial; bool migrated=false; try {if(File.Exists(prefs)){
@@ -151,8 +168,13 @@ internal class Launcher : Form {
             if(migrated)initial=prepared;
             if(lines.Length>1 && limit.Items.Contains(lines[1]))limit.SelectedItem=lines[1];
             if(lines.Length>3)preferred=lines[3];
+            if(lines.Length>5 && filter.Items.Contains(lines[5]))filter.SelectedItem=lines[5];
+            if(lines.Length>6 && bias.Items.Contains(lines[6]))bias.SelectedItem=lines[6];
+            if(lines.Length>7)sample.Checked=lines[7]=="True";
             if(lines.Length>2)xp.Checked=lines[2]=="True";
         }}catch(IOException){ }
+        string permanent=@"C:\MagiPacks\Yager Reforged";
+        if((migrated || !Directory.Exists(initial) || initial==prepared) && Settings.Vulkan(permanent) && File.Exists(Settings.Exe(permanent))){initial=permanent;migrated=false;}
         if(migrated)preferred="101";
         LoadRoot(Directory.Exists(initial)?initial:"");
         if(migrated)status.Text="DXVK 3.2.1 / Profil 101 vorausgewählt. Bitte Ordner prüfen und speichern.";
@@ -167,7 +189,7 @@ internal class Launcher : Form {
                 if(Regex.IsMatch(id,@"^[0-9]+$") && File.Exists(Path.Combine(dir,id+".ysc")))profiles.Items.Add(id);
             }
             profiles.SelectedIndex=profiles.Items.Contains(preferred)?profiles.Items.IndexOf(preferred):(profiles.Items.Count>1?1:0);
-            limit.Enabled=root!="" && Settings.Vulkan(root);
+            filter.Enabled=bias.Enabled=sample.Enabled=limit.Enabled=root!="" && Settings.Vulkan(root);
         }catch(Exception ex){status.Text=ex.Message;return;}finally{loading=false;}
         ReadProfile();
     }
@@ -180,6 +202,37 @@ internal class Launcher : Form {
             resolution.SelectedItem=size;vsync.Checked=get("VSYNC")=="1";shadow.Checked=get("SHADOWS")=="1";detail.Checked=get("DETAILMAP")=="1";
             status.Text=limit.Enabled?"DXVK 3.2.1 (32 Bit) geprüft. Vulkan-Protokoll im Spielordner.":"DXVK 3.2.1 nicht bestätigt. Ohne Vulkan kann Yager stark ruckeln.";
         } catch(Exception ex){status.Text=ex.Message;}
+    }
+    void Remember() {
+        Settings.Remember(prefs,new[]{path.Text,limit.Text,xp.Checked.ToString(),profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString()});
+    }
+    async void Setup() {
+        try {
+            if(Process.GetProcessesByName("yager_sse").Length+Process.GetProcessesByName("yager").Length>0) throw new IOException("Bitte Yager zuerst beenden.");
+            string source=path.Text;
+            string prepared=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
+            if(!Settings.Vulkan(source) && Settings.Vulkan(prepared) && File.Exists(Settings.Exe(prepared))) {
+                var choice=MessageBox.Show(this,"Vorhandene Vulkan-Kopie mit Spielständen übernehmen?\n"+prepared+"\n\nNein verwendet den ausgewählten Spielordner.","Quelle wählen",MessageBoxButtons.YesNoCancel);
+                if(choice==DialogResult.Cancel)return;
+                if(choice==DialogResult.Yes)source=prepared;
+            }
+            Settings.Files(source,"");
+            string dest;
+            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName="Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
+                if(f.ShowDialog()!=DialogResult.OK)return;
+                dest=f.FileName;
+            }
+            string archive=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads",VulkanSetup.Archive);
+            string origin=Settings.Vulkan(source)?"Geprüfte DXVK-Dateien übernehmen.":(File.Exists(archive)?"DXVK aus Downloads prüfen.":"DXVK 3.2.1 von GitHub herunterladen und prüfen.");
+            if(MessageBox.Show(this,source+"\n→ "+dest+"\n\n"+origin+"\nQuelle bleibt erhalten. Nur vertrauenswürdige Spielordner verwenden.","Vulkan-Kopie anlegen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+            busy=true;Enabled=false;
+            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg))));
+            preferred=File.Exists(Path.Combine(dest,@"savegames\101\101.ysc"))?"101":"";
+            LoadRoot(dest);
+            Remember();
+            status.Text="Vulkan-Kopie geprüft und gespeichert. Profil vor dem Start kontrollieren.";
+        } catch(Exception ex){status.Text=ex.Message;}
+        finally {busy=false;Enabled=true;}
     }
     void Apply(bool start) {
         try {
@@ -194,11 +247,9 @@ internal class Launcher : Form {
                     verified?MessageBoxIcon.Information:MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
             Settings.Save(files,resolution.Text,vsync.Checked,shadow.Checked,detail.Checked);
-            Directory.CreateDirectory(Path.GetDirectoryName(prefs));
-            if(File.Exists(prefs) && !File.Exists(prefs+".pre-011"))File.Copy(prefs,prefs+".pre-011");
-            File.WriteAllLines(prefs,new[]{root,limit.Text,xp.Checked.ToString(),profiles.Text,"v2"});
+            Remember();
             status.Text="Gespeichert. Geänderte Dateien wurden im Spielordner gesichert.";
-            if(start) {Process.Start(Settings.Launch(root,limit.Text,xp.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
+            if(start) {Process.Start(Settings.Launch(root,limit.Text,xp.Checked,filter.Text,bias.Text,sample.Checked));status.Text="Start angefordert. "+Path.GetFileName(Settings.Exe(root));}
         }catch(Exception ex){status.Text=ex.Message;}
     }
     [STAThread] public static void Main() {

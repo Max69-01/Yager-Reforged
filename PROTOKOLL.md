@@ -32,3 +32,8 @@ Die erste Veröffentlichung umfasst den Windows-Launcher als portables Archiv un
 Der Launcher speicherte den Originalordner ohne lokale DXVK-Bibliotheken. Die flüssige Testkopie hat dieselbe Spiel-EXE und zwei zusätzliche Grafikbibliotheken. Der Start über die Originalinstallation erklärt das erneute Ruckeln plausibel. Das Ergebnis des erneuten Spieltests bleibt offen.
 
 Das Setup soll standardmäßig im 64-Bit-Programmordner installieren. Der Launcher fordert über sein Manifest Administratorrechte an. Der CI-Test prüft den tatsächlichen Standardpfad und das eingebettete Manifest. Eine alte Ordnerauswahl wird bei passender Testkopie korrigiert, bevor der Nutzer sie speichert.
+## 21.12.2026 · Version 0.1.2
+
+Die persistente Vulkan-Kopie (#6) und die experimentellen Grafikoptionen (#7) sind im Launcher umgesetzt. Testdaten decken beschädigte Archive, belegte Zielordner, Prüfsummen, Profilübernahme und kombinierte DXVK-Einstellungen ab. Die Prüfung mit dem offiziellen Archiv verwendet künstliche Spieldaten.
+
+FSR 1.0 (#8) bleibt ein eigener Entwicklungsgegenstand. DXVK 3.2.1 bietet dafür im geprüften Pfad keine fertige Option. Für EASU und RCAS benötigen wir einen separaten Skalierer oder eine Einbindung in die Bildausgabe. Erst nach Tests von Vollbildwechseln, HUD, Schärfe und Bildzeiten wird eine Option angeboten. Die gemeldeten 2×/4×/8×-Samplezahlen der GPU reichen nicht aus, um die AA-Stufen des Spiels sicher zuzuordnen.

@@ -46,7 +46,34 @@ internal class Tests {
                 var vk=Settings.Launch(real,"60",true);
                 Check(vk.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60" && vk.EnvironmentVariables["DXVK_LOG_PATH"]==real,"verified DXVK settings");
             }
-            using(var form=new Launcher()) Check(form.Controls.OfType<Button>().Count()==3,"launcher smoke test");
+            Check(VulkanSetup.Options("Aus","Standard","Standard",false)=="","default settings");
+            Check(VulkanSetup.Options("60","8","-0.25",true)=="d3d9.maxFrameRate = 60; d3d9.samplerAnisotropy = 8; d3d9.samplerLodBias = -0.25; d3d9.forceSampleRateShading = True","combined DXVK configuration");
+            Check(VulkanSetup.Options("Aus","16","Clamp",false).Contains("clampNegativeLodBias"),"clamp");
+            Reject(()=>VulkanSetup.Options("Aus","32","Standard",false),"invalid AF");
+            Reject(()=>VulkanSetup.Options("Aus","4","1",false),"invalid bias");
+            var prefs=Path.Combine(root,"prefs.txt");
+            Settings.Remember(prefs,new[]{"old"});
+            Settings.Remember(prefs,new[]{"new","101"});
+            Check(File.ReadAllLines(prefs)[1]=="101" && File.ReadAllLines(prefs+".previous")[0]=="old","atomic preference update");
+            var source=Path.Combine(root,"fixture");
+            foreach(string name in new[]{"Data/menu.yrf","Music/music.xwb","Movies/intro.bik","binkw32.dll","config.ysc","yager_sse.exe","savegames/101/101.ysc","savegames/101/101.sav","bad.exe"}) {
+                var file=Path.Combine(source,name);Directory.CreateDirectory(Path.GetDirectoryName(file));File.WriteAllText(file,"test");
+            }
+            var output=Path.Combine(root,"Yager Reforged");
+            var bad=Path.Combine(root,"bad.tar.gz");File.WriteAllText(bad,"wrong");
+            Reject(()=>VulkanSetup.Install(source,output,bad,s=>{}),"archive corruption");
+            Check(!Directory.Exists(output)&&!Directory.GetDirectories(root,"*.partial-*").Any(),"clean rollback");
+            try {VulkanSetup.Install(source,root,bad,s=>{});throw new Exception("overwrite");}catch(IOException){Check(true,"existing target preserved");}
+            string archive=Environment.GetEnvironmentVariable("YAGER_TEST_ARCHIVE");
+            if(!String.IsNullOrEmpty(archive)){
+                VulkanSetup.Install(source,output,archive,s=>{});
+                Check(Settings.Vulkan(output)&&File.Exists(Path.Combine(output,"savegames/101/101.sav"))&&!File.Exists(Path.Combine(output,"bad.exe")),"verified extraction and save transfer");
+                string copy=Path.Combine(root,"Second copy");
+                VulkanSetup.Install(output,copy,bad,s=>{});
+                Check(Settings.Vulkan(copy)&&File.Exists(Path.Combine(output,"config.ysc")),"offline transfer keeps source");
+            }
+            using(var form=new Launcher()) Check(form.Controls.OfType<Button>().Count()==4,"launcher smoke test");
         } finally {Directory.Delete(root,true);}
     }
 }
+

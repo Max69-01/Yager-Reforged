@@ -10,13 +10,16 @@
 
 **Ab 0.1.1** installiert das Setup standardmäßig nach C:\Program Files\Yager Reforged. Der Launcher fordert Administratorrechte an. Das Spiel und seine lokalen Bibliotheken übernehmen diese Rechte beim Start. Deshalb den angezeigten Pfad und die Herkunft der Dateien vor dem Bestätigen prüfen. Die Benutzerinstallation 0.1.0 hat einen separaten Deinstallationspfad.
 
-Für die getestete Vulkan-Konfiguration muss der ausgewählte Spielordner beide x32-DLLs von DXVK 3.2.1 enthalten. Die alte Einstellung kann noch auf die Originalinstallation zeigen. Beim ersten Wechsel den vorgeschlagenen Vulkan-Ordner und Profil 101 prüfen und speichern. Der Hashvergleich gilt für die getestete Version. Andere Wrapper werden nicht automatisch als DXVK bestätigt.
+## Erste Schritte mit 0.1.2
 
-Der Launcher benötigt eine eigene Installation. Wähle einen vertrauenswürdigen, beschreibbaren Spielordner mit yager_sse.exe und config.ysc. Der Launcher startet immer die EXE aus diesem Ordner. Ein ausgewähltes Profil bestimmt, welche Konfiguration zusätzlich zur globalen Datei geändert wird. Im Spiel dasselbe Profil wählen. Ohne Profil gilt nur die globale Datei.
+1. Yager beenden. Spielstände sichern. Unter **Ordner wählen** die eigene Installation mit yager_sse.exe, binkw32.dll, config.ysc sowie Data, Movies und Music auswählen. Falls config.ysc fehlt, das Spiel zunächst einmal einrichten.
+2. **Vulkan einrichten** wählen. Falls eine Vulkan-Testkopie existiert, die Quelle mit den gewünschten Spielständen auswählen. Es wird nur diese Quelle kopiert. Für das getestete Spiel rund 6 GB freien Speicher vorsehen.
+3. Im Dialog den Namen eines neuen Zielordners angeben. Bei vorhandener MagiPacks-Installation wird C:\MagiPacks\Yager Reforged vorgeschlagen. Das Ziel darf noch nicht existieren. Die Quelle bleibt erhalten. Der Launcher merkt sich die neue Kopie nach erfolgreicher Prüfung.
+4. Profil und Auflösung kontrollieren, dann **Speichern und starten**. Für den ersten Vergleich Anisotropie 8 wählen, Mip-LOD auf Standard belassen und Sample Shading ausschalten. Bei Darstellungsproblemen auf Standard zurückstellen.
+
+Die Vulkan-Einrichtung verwendet die geprüften x32-Bibliotheken aus der Quelle, alternativ dxvk-3.2.1.tar.gz aus Downloads oder das [offizielle Archiv](https://github.com/doitsujin/dxvk/releases/tag/v3.2.1). Eine abweichende Prüfsumme stoppt die Einrichtung. DXVK wird lokal im Spielordner bereitgestellt. Bereits vorbereitete Kopien lassen sich direkt über **Ordner wählen** verwenden.
 
 Auflösung, VSync, Schatten und Detailtexturen werden in den YSC-Dateien gespeichert. Zum Wiederherstellen bei beendetem Spiel die passende .bak-Kopie zurückkopieren. Die XP-Option fordert den Modus beim Start an. Bereits in Windows gesetzte Kompatibilitätseinstellungen bleiben bestehen. Die Begrenzung der Bildrate wird nur für die geprüfte DXVK-Version gesetzt. Lokale d3d8.dll und d3d9.dll allein belegen keine funktionierende Vulkan-Ausgabe.
-
-Für die getestete Vulkan-Kopie siehe [Vorbereitung](TEST.md). Die Kopie liegt im temporären Ordner und kann von Windows bereinigt werden. Spielstände separat sichern. Der Launcher installiert keine Spiele, Treiber oder Bibliotheken.
 
 ## Getestete Einstellungen
 
