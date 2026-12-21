@@ -41,20 +41,27 @@ internal class Tests {
             Check(!Settings.PreferPrepared(root,root,true),"unverified DLLs never trigger migration");
             Check(!Settings.PreferPrepared(root,root,false),"explicit path preserved");
             var dds=new byte[128+512*256*4];
-            Reject(()=>Hud.DoubleDds(dds),"reject invalid HUD format");
+            Reject(()=>Hud.Upscale2K(dds),"reject invalid HUD format");
             Buffer.BlockCopy(System.Text.Encoding.ASCII.GetBytes("DDS "),0,dds,0,4);
             dds[13]=1;dds[17]=2;dds[88]=32;
             for(int j=128;j<dds.Length/2;j+=4){dds[j+2]=230;dds[j+3]=255;}
-            var scaled=Hud.DoubleDds(dds);
-            Check(scaled.Length==128+1024*512*4 && BitConverter.ToInt32(scaled,12)==512 &&
-                BitConverter.ToInt32(scaled,16)==1024 && BitConverter.ToInt32(scaled,20)==scaled.Length-128 &&
-                scaled[130]==230 && scaled[131]==255 && scaled.Last()==0 && dds[17]==2,"HUD 2x dimensions and alpha");
-            int row=128+255*4096+128;
-            Check(scaled[row+3]>scaled[row+4096+3] && scaled[row+3]>191 && scaled[row+4096+3]<64,"HUD edge contrast");
+            var scaled=Hud.Upscale2K(dds);
+            Check(scaled.Length==128+2048*1024*4 && BitConverter.ToInt32(scaled,12)==1024 &&
+                BitConverter.ToInt32(scaled,16)==2048 && BitConverter.ToInt32(scaled,20)==scaled.Length-128 &&
+                scaled[130]==230 && scaled[131]==255 && scaled.Last()==0 && dds[17]==2,"HUD 2K dimensions and alpha");
+            int row=128+511*8192+128;
+            var edge=Enumerable.Range(-3,8).Select(i=>(int)scaled[row+i*8192+3]).ToArray();
+            Check(edge[0]==255 && edge[7]==0 && edge.SequenceEqual(edge.OrderByDescending(x=>x)) &&
+                edge[3]-edge[4]>=60 && Math.Abs(edge[3]+edge[4]-255)<=4,"HUD edge contrast and alignment");
             string real=Environment.GetEnvironmentVariable("YAGER_TEST_VULKAN");
             if(!String.IsNullOrEmpty(real)) {
                 Check(Settings.PreferPrepared(@"C:\MagiPacks\Yager",real,true),"legacy preference migration");
                 var vk=Settings.Launch(real,"60");
+                Check(vk.EnvironmentVariables["DXVK_HUD"]=="0","FPS display defaults off");
+                var overlay=Settings.Launch(real,"Aus",showFps:true);
+                Check(overlay.EnvironmentVariables["DXVK_HUD"]=="fps" && !overlay.EnvironmentVariables.ContainsKey("DXVK_CONFIG"),"FPS independent of cap");
+                var capped=Settings.Launch(real,"60",showFps:true);
+                Check(capped.EnvironmentVariables["DXVK_HUD"]=="fps" && capped.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60","FPS with cap");
                 Check(vk.EnvironmentVariables["__COMPAT_LAYER"]=="WINXPSP3","automatic XP SP3 with Vulkan");
                 Check(vk.EnvironmentVariables["DXVK_CONFIG"]=="d3d9.maxFrameRate = 60" && vk.EnvironmentVariables["DXVK_LOG_PATH"]==real,"verified DXVK settings");
             }
@@ -95,12 +102,16 @@ internal class Tests {
                 Check(graphics.Controls.OfType<Button>().Any(b=>b.Text.StartsWith("HUD 2")),"HUD experiment in graphics menu");
                 var toggles=graphics.Controls.OfType<CheckBox>().ToArray();
                 var lists=graphics.Controls.OfType<ComboBox>().ToArray();
-                Check(toggles.Length==4 && lists.Length==3 && !toggles.Any(c=>c.Text.Contains("XP SP3")),"graphics controls");
+                Check(toggles.Length==5 && lists.Length==3 && !toggles.Any(c=>c.Text.Contains("XP SP3")),"graphics controls");
                 form.OpenGraphics();
+                var fpsToggle=toggles.Single(c=>c.Text=="FPS im Spiel anzeigen");
+                bool wasVisible=fpsToggle.Checked;
+                fpsToggle.Checked=!wasVisible;
                 bool before=toggles[0].Checked;
                 int fps=lists[0].SelectedIndex;
                 toggles[0].Checked=!before;lists[0].SelectedIndex=(fps+1)%lists[0].Items.Count;
                 form.CloseGraphics(false);
+                Check(fpsToggle.Checked==wasVisible,"cancel FPS toggle");
                 Check(toggles[0].Checked==before && lists[0].SelectedIndex==fps,"cancel graphics");
                 form.OpenGraphics();toggles[0].Checked=!before;form.CloseGraphics(true);
                 form.OpenGraphics();

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.2.0
+
+- Unter Grafikeinstellungen lässt sich die FPS-Anzeige von DXVK unabhängig vom FPS-Limit ein- und ausschalten.
+- Der experimentelle HUD-Test skaliert drei Symboltexturen auf 2048 × 1024 in einer separaten Kopie. Die Darstellung im Spiel ist noch zu prüfen.
+
 ## 0.1.3
 
 Die kompaktere Hauptansicht zeigt Spielordner, Profil und Auflösung. Die sieben weiteren Grafikoptionen stehen unter **Grafikeinstellungen**. Das neue Yager-Reforged-Logo und das Flugzeugmotiv sind im Launcher eingebettet.

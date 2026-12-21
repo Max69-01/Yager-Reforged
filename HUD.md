@@ -17,10 +17,10 @@ Der Radarhintergrund ist separat (128 × 128, DXT5). Schrift, Untertitel, Karte,
 ## Testkopie
 
 1. Spiel beenden. Im Launcher eine vertrauenswürdige, unveränderte Vulkan-Kopie mit bestätigtem DXVK 3.2.1 auswählen. Den Ausgangspfad merken.
-2. Unter Grafikeinstellungen **HUD 2× testen** wählen und einen neuen Ordner außerhalb der Quelle benennen. Rund 6 GB einplanen. Der Standardpfad bleibt ausgewählt.
+2. Unter Grafikeinstellungen **HUD 2K testen** wählen und einen neuen Ordner außerhalb der Quelle benennen. Rund 6 GB einplanen. Der Standardpfad bleibt ausgewählt.
 3. Über **Ordner wählen** die neue Kopie öffnen. Spielstände in der Kopie entwickeln sich separat. Zur Rückkehr den Ausgangspfad auswählen.
 
-Die Einrichtung prüft die drei bekannten Texturinhalte per SHA-256. Sie berechnet nur für die Kopie 1024 × 512 Pixel mit bikubischer Interpolation und lokal begrenzter Kantenschärfung. Die Originaldaten bleiben im Archiv. Neue Daten stehen vor dem verschobenen ROOT-Verzeichnis. Nur die zugehörigen Verweise und der Verzeichniszeiger werden aktualisiert. Der Code liest die Daten zurück, bevor der neue Ordner freigegeben wird. Es werden keine Spieltexturen mitgeliefert.
+Die Einrichtung prüft die drei bekannten Texturinhalte per SHA-256. Sie berechnet nur für die Kopie 2048 × 1024 Pixel (vierfache Breite und Höhe) mit bikubischer Interpolation und lokal begrenzter Kantenschärfung. Die Originaldaten bleiben im Archiv. Neue Daten stehen vor dem verschobenen ROOT-Verzeichnis. Nur die zugehörigen Verweise und der Verzeichniszeiger werden aktualisiert. Der Code liest die Daten zurück, bevor der neue Ordner freigegeben wird. Es werden keine Spieltexturen mitgeliefert.
 
 Grundlage sind die lokal untersuchten YRF-Einträge und die [Microsoft-Dokumentation zum DDS-Header](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header). Andere Archivvarianten sind nicht freigegeben.
 

@@ -10,6 +10,8 @@ using System.Linq;
 
 // Experimental, only used on a fresh copy inside VulkanSetup's staging folder.
 internal static class Hud {
+    const int Width=2048,Height=1024;
+    internal const long ExtraBytes=23L*(128+Width*Height*4);
     const int Size=128+512*256*4;
     static readonly string[] Names={"sagittarius","dachgun","bomber"};
     static readonly string[] Digests={
@@ -22,20 +24,20 @@ internal static class Hud {
     static void Put(byte[] bytes,int at,int number) {
         Buffer.BlockCopy(BitConverter.GetBytes(number),0,bytes,at,4);
     }
-    internal static byte[] DoubleDds(byte[] src) {
+    internal static byte[] Upscale2K(byte[] src) {
         Require(src.Length==Size && Encoding.ASCII.GetString(src,0,4)=="DDS " &&
             BitConverter.ToInt32(src,12)==256 && BitConverter.ToInt32(src,16)==512 &&
             BitConverter.ToInt32(src,88)==32);
-        var dst=new byte[128+1024*512*4];
+        var dst=new byte[128+Width*Height*4];
         Buffer.BlockCopy(src,0,dst,0,128);
-        Put(dst,12,512);Put(dst,16,1024);Put(dst,20,dst.Length-128);
+        Put(dst,12,Height);Put(dst,16,Width);Put(dst,20,dst.Length-128);
         const PixelFormat fmt=PixelFormat.Format32bppArgb;
         using(var input=new Bitmap(512,256,fmt))
-        using(var output=new Bitmap(1024,512,fmt))
+        using(var output=new Bitmap(Width,Height,fmt))
         using(var attr=new ImageAttributes()) {
             var data=input.LockBits(new Rectangle(0,0,512,256),ImageLockMode.WriteOnly,fmt);
             try {Marshal.Copy(src,128,data.Scan0,Size-128);} finally {input.UnlockBits(data);}
-            var rect=new Rectangle(0,0,1024,512);
+            var rect=new Rectangle(0,0,Width,Height);
             using(var g=Graphics.FromImage(output)) {
                 g.CompositingMode=CompositingMode.SourceCopy;
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
@@ -53,8 +55,8 @@ internal static class Hud {
     // and transparent alpha. Avoid mixing hidden RGB into visible edges.
     static void Sharpen(byte[] dst) {
         byte[] src=(byte[])dst.Clone();
-        const int stride=1024*4;
-        for(int y=1;y<511;y++) for(int x=1;x<1023;x++){
+        const int stride=Width*4;
+        for(int y=1;y<Height-1;y++) for(int x=1;x<Width-1;x++){
             int p=128+y*stride+x*4;
             if(src[p+3]==0)continue;
             bool opaque=src[p+3]==255 && src[p-1]==255 && src[p+7]==255 &&
@@ -97,7 +99,7 @@ internal static class Hud {
                 stream.Position=start;
                 var src=r.ReadBytes(Size);
                 Require(BitConverter.ToString(sha.ComputeHash(src)).Replace("-","")==Digests[k]);
-                if(cache[k]==null)cache[k]=DoubleDds(src);
+                if(cache[k]==null)cache[k]=Upscale2K(src);
                 offsets[k]=next;
                 Put(index,entry,cache[k].Length);Put(index,entry+4,next);
                 next=checked(next+cache[k].Length);

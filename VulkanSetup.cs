@@ -76,7 +76,7 @@ internal static class VulkanSetup {
         if(destination.StartsWith(@"\\"))throw new IOException("Bitte ein lokales Laufwerk wählen.");
         var files=Files(source);
         var drive=new DriveInfo(Path.GetPathRoot(destination));
-        if(drive.AvailableFreeSpace<files.Sum(f=>new FileInfo(f).Length)+128L*1024*1024)throw new IOException("Nicht genug freier Speicher.");
+        if(drive.AvailableFreeSpace<files.Sum(f=>new FileInfo(f).Length)+128L*1024*1024+(hud?Hud.ExtraBytes:0L))throw new IOException("Nicht genug freier Speicher.");
         string stage=destination+".partial-"+Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(stage);
         try {
