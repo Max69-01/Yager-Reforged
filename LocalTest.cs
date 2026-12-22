@@ -79,8 +79,8 @@ internal static class LocalTest {
         using(var reader=File.OpenText(path)){
             string first=reader.ReadLine();
             Require(first!=null,"Leere CSV");
-            var header=first.Split(',').Select(s=>s.Trim().Trim('"')).ToList();
-            int id=header.IndexOf("ProcessID"),sc=header.IndexOf("SwapChainAddress"),ms=header.IndexOf("MsBetweenPresents");
+            var header=first.ToLowerInvariant().Split(',').Select(s=>s.Trim().Trim('"')).ToList();
+            int id=header.IndexOf("processid"),sc=header.IndexOf("swapchainaddress"),ms=header.IndexOf("msbetweenpresents");
             Require(Math.Min(Math.Min(id,sc),ms)>=0,"Unerwartetes PresentMon-Format");
             var groups=new Dictionary<string,List<double>>();
             string line;
@@ -105,7 +105,7 @@ internal static class LocalTest {
         public string[] Images=new string[3];
     }
     static string Esc(string s){return WebUtility.HtmlEncode(s);}
-    static void Report(string dir,List<Result> results,string status){
+    static void Report(string dir,List<Result> results,string status,string output="Bericht.html"){
         var html=new StringBuilder("<!doctype html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Yager Reforged · Lichttest</title><style>body{background:#101820;color:#eef6fa;font:16px/1.5 Segoe UI,sans-serif;margin:4%}h1,th,a{color:#65dfc8}table{width:100%;table-layout:fixed}td,th{vertical-align:top;padding:10px;background:#1e2d3b;overflow-wrap:anywhere}img{width:100%}small{color:#bfd1da}</style><h1>Yager Reforged · Lichttest</h1>");
         html.Append("<p>"+Esc(status)+"</p><p>Ziel: Mission 02 · 144 FPS Limit · 16× AF. A/B/C verwenden das 2K-HUD. Wenn D verfügbar ist, die Bildmitte von A und D bei gleicher Szene auf das Fadenkreuz prüfen. Der Ausschnitt zeigt 20 % der Bildbreite. Keine automatische Bewertung der Lichtwirkung.</p><table><tr>");
         foreach(var r in results)html.Append("<th>"+Esc(r.Name)+"</th>");
@@ -126,7 +126,7 @@ internal static class LocalTest {
             html.Append("</tr>");
         }
         html.Append("</table><p><small>Bilder vor dem Messfenster. PresentMon misst die Intervalle zwischen Präsentationen des gestarteten Prozesses auf der häufigsten Swapchain. Rohdaten liegen, soweit verfügbar, neben dem Bericht.</small></p></html>");
-        File.WriteAllText(Path.Combine(dir,"Bericht.html"),html.ToString(),Encoding.UTF8);
+        File.WriteAllText(Path.Combine(dir,output),html.ToString(),Encoding.UTF8);
     }
     static string Monitor(){
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,PMName);
@@ -232,6 +232,42 @@ internal static class LocalTest {
         string original=Path.Combine(parent.FullName,"Yager","Data",Mission[0]);
         return File.Exists(original) && MissionPatch.Hash(original)==Mission[1]?original:null;
     }
+    // The verified 2K mission retains the original DDS before the appended HUD.
+    // The reticle uses RGB with zero alpha. Preserve all three colour planes
+    // without premultiplication. Only modify the staged Mission 02 archive.
+    static void Reticle(string path,bool undo){
+        const int size=128+512*256*4;
+        const string digest="2466ABE4CA8B63A8AFB47E790DC3DBFA66D04319A2F68D95CF9AB878B45421D7";
+        const string name="otx_display_sagittarius_hud.dds";
+        var data=File.ReadAllBytes(path);
+        int root=BitConverter.ToInt32(data,13);
+        string index=Latin.GetString(data,root,data.Length-root);
+        int pos=index.IndexOf(name,StringComparison.Ordinal);
+        Require(pos>=4 && pos==index.LastIndexOf(name,StringComparison.Ordinal),"HUD-Eintrag fehlt");
+        int entry=root+pos+name.Length, dst=BitConverter.ToInt32(data,entry+4);
+        Require(BitConverter.ToInt32(data,entry)==128+2048*1024*4 && dst>=size && dst+128+2048*1024*4<=root,"HUD-Größe");
+        int src=-1;
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            for(int i=20;i<=dst-size;i++){
+                if(data[i]!=68 || data[i+1]!=68 || data[i+2]!=83 || data[i+3]!=32 ||
+                    BitConverter.ToInt32(data,i+16)!=512 || BitConverter.ToInt32(data,i+12)!=256)continue;
+                if(BitConverter.ToString(sha.ComputeHash(data,i,size)).Replace("-","")==digest){src=i;break;}
+            }
+        }
+        Require(src>=0,"Originaltextur fehlt");
+        int coloured=0;
+        for(int y=512;y<1024;y++)for(int x=1536;x<2048;x++){
+            int p=src+128+4*((y/4)*512+x/4), q=dst+128+4*(y*2048+x);
+            Require(data[p+3]==0 && data[q+3]==0,"Unerwartete Deckkraft");
+            if((data[p]|data[p+1]|data[p+2])!=0)coloured++;
+            for(int c=0;c<3;c++){
+                Require(data[q+c]==(undo?data[p+c]:0),"Unerwartete Farbe im Zielbereich");
+                data[q+c]=undo?(byte)0:data[p+c];
+            }
+        }
+        Require(coloured==2897*16,"Unvollständiges Fadenkreuz");
+        File.WriteAllBytes(path,data);
+    }
     static void Change(string path,int variant){
         if(variant==3){Verify(path,Mission[1]);return;}
         Verify(path,Mission[2]);
@@ -240,6 +276,7 @@ internal static class LocalTest {
             Verify(path,Mission[4]);
             if(variant==2)Script(path,"player_rocket.ysc",Rocket);
         }
+        Reticle(path,false);
     }
     static void SelfTest(string dir){
         const string native="Buffer size:     2560x1440\n",menu="Buffer size: 800x600\n";
@@ -248,7 +285,7 @@ internal static class LocalTest {
         Require(Scene(native+"Buffer size: 160x28\n") && !Scene(native+"Restoring display mode: 2560x1440@85"),"Hilfsfenster und Ende");
         string path=Path.Combine(dir,"sample.csv");
         using(var writer=new StreamWriter(path)){
-            writer.WriteLine("ProcessID,SwapChainAddress,MsBetweenPresents");
+            writer.WriteLine("ProcessID,SwapChainAddress,msBetweenPresents");
             writer.WriteLine("11,0,40000");writer.WriteLine("10,1,40000");
             for(int i=0;i<6000;i++)writer.WriteLine("10,0,10");
         }
@@ -285,6 +322,8 @@ internal static class LocalTest {
         for(int i=0;i<3;i++){
             File.Copy(Path.Combine(source,"Data",Mission[0]),level,true);
             Change(level,i);
+            Reticle(level,true);
+            if(i<2)Verify(level,i==0?Mission[2]:Mission[4]);
             if(i==2){
                 Script(level,"player_rocket.ysc",s=>s.Replace("setattenuation 1 0.001 0.0000","setattenuation 1 0.001 0.0001"));
                 Verify(level,Mission[4]);
@@ -299,11 +338,38 @@ internal static class LocalTest {
         }
         Console.WriteLine("OK Menüstruktur, 22 HUD-Archive und Varianten A/B/C für Mission 02");
     }
+    // Reanalyse existing raw data without starting Yager. Keep the original report.
+    static void Replay(string dir){
+        var runs=new List<Result>();
+        for(int i=0;i<Names.Length;i++){
+            string letter="ABCD"[i].ToString();
+            string path=Path.Combine(dir,letter+".csv");
+            if(i==3&&!File.Exists(path))break;
+            var header=File.ReadLines(path).First().Split(',');
+            int col=Array.FindIndex(header,c=>c.Trim().Trim('"').Equals("ProcessID",StringComparison.OrdinalIgnoreCase));
+            Require(col>=0,"Prozess-ID fehlt");
+            int pid=File.ReadLines(path).Skip(1).Where(l=>!string.IsNullOrWhiteSpace(l))
+                .Select(l=>int.Parse(l.Split(',')[col].Trim().Trim('"'),Inv)).Distinct().Single();
+            var r=new Result{Name=Names[i],Performance=Stats(path,pid)};
+            for(int j=0;j<3;j++){
+                string file=letter+"-"+(10+j*10)+"s.png";
+                if(File.Exists(Path.Combine(dir,file)))r.Images[j]=file;
+            }
+            r.Status=r.Images.All(image=>image!=null)?"Drei Aufnahmen":"Aufnahmen unvollständig";
+            Console.WriteLine(letter+" "+r.Performance);
+            runs.Add(r);
+        }
+        Report(dir,runs,"Nachauswertung der vorhandenen Aufnahmen und Messungen","Auswertung.html");
+    }
     [MTAThread]
     static int Main(string[] args){
         string id=DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8);
         string scratch=Path.Combine(Path.GetTempPath(),"YR-LocalTest-"+id);
         string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"YagerReforged","Tests",id);
+        if(args.Length==2 && args[0]=="--replay"){
+            try{Replay(Path.GetFullPath(args[1]));return 0;}
+            catch(Exception e){Console.Error.WriteLine(e.Message);return 1;}
+        }
         bool testing=args.Length>0 && args[0]=="--self-test";
         bool inspect=args.Length>0 && args[0]=="--check";
         bool created=false;
