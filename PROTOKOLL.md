@@ -37,3 +37,8 @@ Das Setup soll standardmäßig im 64-Bit-Programmordner installieren. Der Launch
 Die persistente Vulkan-Kopie (#6) und die experimentellen Grafikoptionen (#7) sind im Launcher umgesetzt. Testdaten decken beschädigte Archive, belegte Zielordner, Prüfsummen, Profilübernahme und kombinierte DXVK-Einstellungen ab. Die Prüfung mit dem offiziellen Archiv verwendet künstliche Spieldaten.
 
 FSR 1.0 (#8) bleibt ein eigener Entwicklungsgegenstand. DXVK 3.2.1 bietet dafür im geprüften Pfad keine fertige Option. Für EASU und RCAS benötigen wir einen separaten Skalierer oder eine Einbindung in die Bildausgabe. Erst nach Tests von Vollbildwechseln, HUD, Schärfe und Bildzeiten wird eine Option angeboten. Die gemeldeten 2×/4×/8×-Samplezahlen der GPU reichen nicht aus, um die AA-Stufen des Spiels sicher zuzuordnen.
+## 22.12.2026 · Lichtprofil und Spielinstallation
+
+Der Spieler hat das 2K-HUD aus 0.2.0 erfolgreich getestet. Die Anzeigen wirken deutlich weniger kantig. Die zusätzliche Schärfe fiel geringer aus als gewünscht. Der Schwerpunkt wechselt zu vorhandenen Lichtquellen und anschließend zur Untersuchung indirekter Beleuchtung.
+
+Für 0.3.0 übernimmt das Setup die Einrichtung der Spieldateien. In einer temporären Installation wurden 22 Missionsarchive geprüft. Ein erzwungener Fehler vor der dritten Ersetzung stellte die ersten beiden Archive wieder her. Licht und HUD kombiniert, erneutes Anwenden, Licht allein und Wiederherstellung bestanden die SHA-256-Prüfung aller Missionen. Die reale Spielinstallation wurde nicht umgeschrieben. Die visuelle Bewertung steht aus. Details in INSTALLATION.md.

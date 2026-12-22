@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.3.0
+
+- Vorschau für die geprüfte Ausgabe 5.24. Das Setup bietet die separate Spielinstallation mit Sicherung und Wiederherstellung der Missionen an. Der Launcher verwaltet Start und Einstellungen.
+- Das experimentelle Lichtprofil passt direkte Lichtquellen und Umgebungslicht an. Indirekte Beleuchtung ist noch offen.
+- Das 2K-HUD lässt sich in den gewählten Ordner integrieren. Siehe INSTALLATION.md.
+
 ## 0.2.0
 
 - Der offene Launcher beendet eine selbst gestartete Yager-Instanz, wenn nach dem Schließen des Spielfensters 60 Sekunden lang kein Fenster zurückkehrt. Minimierte und separat gestartete Spiele bleiben erhalten.

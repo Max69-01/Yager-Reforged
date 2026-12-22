@@ -1,3 +1,7 @@
+# Vorschau 0.3.0
+
+Aktuelle Abnahme siehe INSTALLATION.md. Die folgenden älteren Tests dokumentieren auch frühere Bedienwege.
+
 # Vorschau 0.2.0
 
 - Aus einer Mission regulär beenden. Im Taskmanager unter Details prüfen, ob die angezeigte PID von yager_sse.exe verschwindet. Bei einem Hänger mit geschlossenem Fenster den Launcher offen lassen. Nach rund 60 Sekunden muss nur diese PID verschwinden. Danach erneut starten.
