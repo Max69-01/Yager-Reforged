@@ -44,24 +44,34 @@ internal static class HudContours {
         }
         g.ResetTransform();g.ScaleTransform(4,4);
     }
-    static void Digits(Graphics g,Pen p){
-        p.Width=1.28f;
+    static void Segment(Graphics g,float x,float y,float length,bool vertical){
+        // Bevel the tips and leave a gap even when adjacent bars are lit.
+        const float gap=.34f,half=.60f;
+        float end=length-gap;
+        var points=new PointF[]{
+            new PointF(gap,0),new PointF(gap+half,-half),new PointF(end-half,-half),
+            new PointF(end,0),new PointF(end-half,half),new PointF(gap+half,half)
+        };
+        for(int i=0;i<points.Length;i++){
+            float u=points[i].X,v=points[i].Y;
+            points[i]=vertical?new PointF(x+v,y+u):new PointF(x+u,y+v);
+        }
+        g.FillPolygon(Brushes.White,points);
+    }
+    static void Digits(Graphics g){
         // Segments in clockwise order from the top, then the waist.
         int[] digits={63,6,91,79,102,109,125,7,127,111};
         for(int n=0;n<10;n++){
             float x=229.7f+16*(n%2),y=99.65f+16*(n/2);
             int v=digits[n];
-            if(n==1||n==7){
-                Line(g,p,x+(n==1?2:0),y+(n==1?1:0),x+3.4f,y,x+4.8f,y,x+4.8f,y+8.7f);
-                continue;
-            }
-            if((v&1)!=0)g.DrawLine(p,x+.45f,y,x+4.3f,y);
-            if((v&2)!=0)g.DrawLine(p,x+4.8f,y+.4f,x+4.8f,y+4.1f);
-            if((v&4)!=0)g.DrawLine(p,x+4.8f,y+4.7f,x+4.8f,y+8.3f);
-            if((v&8)!=0)g.DrawLine(p,x+.45f,y+8.7f,x+4.3f,y+8.7f);
-            if((v&16)!=0)g.DrawLine(p,x,y+4.7f,x,y+8.3f);
-            if((v&32)!=0)g.DrawLine(p,x,y+.4f,x,y+4.1f);
-            if((v&64)!=0)g.DrawLine(p,x+.3f,y+4.35f,x+4.5f,y+4.35f);
+            const float w=4.8f,h=4.35f;
+            if((v&1)!=0)Segment(g,x,y,w,false);
+            if((v&2)!=0)Segment(g,x+w,y,h,true);
+            if((v&4)!=0)Segment(g,x+w,y+h,h,true);
+            if((v&8)!=0)Segment(g,x,y+2*h,w,false);
+            if((v&16)!=0)Segment(g,x,y+h,h,true);
+            if((v&32)!=0)Segment(g,x,y,h,true);
+            if((v&64)!=0)Segment(g,x,y+h,w,false);
         }
     }
     static void Instruments(Graphics g,Pen p){
@@ -173,7 +183,20 @@ internal static class HudContours {
         const int stride=W*4;
         if(buffer[128+256*stride+1792*4+3]!=255 ||
            buffer[128+40*stride+1263*4+3]<200 ||
-           buffer[128+400*stride+919*4+3]<100)throw new InvalidOperationException("HUD strokes");
+           buffer[128+406*stride+919*4+3]<100)throw new InvalidOperationException("HUD strokes");
+        string[] patterns={"1111110","0110000","1101101","1111001","0110011",
+                           "1011011","1011111","1110000","1111111","1111011"};
+        int[] sx={9,19,19,9,0,0,9},sy={0,9,26,35,26,9,17};
+        for(int n=0;n<10;n++){
+            int x=919+64*(n%2),y=398+64*(n/2);
+            for(int k=0;k<7;k++){
+                int alpha=buffer[131+(y+sy[k])*stride+(x+sx[k])*4];
+                if((alpha>127)!=(patterns[n][k]=='1'))throw new InvalidOperationException("Digit "+n);
+            }
+            foreach(int dx in new int[]{0,19})foreach(int dy in new int[]{0,17,35})
+                if(buffer[131+(y+dy)*stride+(x+dx)*4]>127)
+                    throw new InvalidOperationException("Joined segments "+n);
+        }
         Console.WriteLine("OK HUD masks, compass, radar and digits");
     }
     internal static void Draw(byte[] dst){
@@ -186,7 +209,7 @@ internal static class HudContours {
                 g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.ScaleTransform(4,4);
                 pen.LineJoin=LineJoin.Round;pen.StartCap=pen.EndCap=LineCap.Round;
-                Instruments(g,pen);Digits(g,pen);Weapons(g,pen);
+                Instruments(g,pen);Digits(g);Weapons(g,pen);
                 pen.StartCap=pen.EndCap=LineCap.Flat;
                 Compass(g,pen);
             }
