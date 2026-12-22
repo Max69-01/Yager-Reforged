@@ -14,7 +14,7 @@ internal static class LocalTest {
     const string PMHash="364E5D98D4D134BD54DD25C22ED2CA2F4883F8BC3ED6502BEE0C151E3436D30C";
     const string PMName="PresentMon-2.3.1-x64.exe";
     static readonly Encoding Latin=Encoding.GetEncoding(28591);
-    static readonly string[] Names={"A · 2K-HUD","B · 2K-HUD und Licht","C · Licht mit schwächerer Raketendämpfung"};
+    static readonly string[] Names={"A · 2K-HUD","B · 2K-HUD und Licht","C · Licht mit schwächerer Raketendämpfung","D · Original-HUD ohne Lichtpatch"};
     static readonly string[] Mission=MissionPatch.Profiles().Single(p=>p[0]=="mission02_323.yrf");
     static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
     static void Require(bool ok,string msg){if(!ok)throw new InvalidDataException(msg);}
@@ -51,10 +51,16 @@ internal static class LocalTest {
         // Only the first menu initialization, only in the working copy.
         return src.Substring(0,a)+string.Join("\r\n",new[]{
             "$MENUMGR2.setroot \"root\"","$MENUMGR2.setattractmode 0",
-            "set SELECTED_SP_MAP 2","set MISSION 2",
-            "$RNDDEV.init $CFG_GFX_RESX $CFG_GFX_RESY 32","$FILEMGR.showprogress 1",
-            "$INPUTMGR.changedevice $CFG_IPT_DEVICE","$NETMGR.setmultiplay n 0 0",
-            "$GAMEMGR.setstartlevelname [getMissionFilename [getMissionInfo 2]]","$GAMEMGR.exitmenu"
+            // Reuse Yager's normal profile, input and single-player setup.
+            "global PROFILECHOOSER PROFILE_INFOS SELECTED_PROFILE SELECTED_SP_MAP MISSION",
+            "if {[llength $PROFILE_INFOS] > 0} {",
+            "    if {![info exists SELECTED_PROFILE]} {set SELECTED_PROFILE 0}",
+            "    if {$SELECTED_PROFILE < 0 || $SELECTED_PROFILE >= [llength $PROFILE_INFOS]} {set SELECTED_PROFILE 0}",
+            "    $PROFILECHOOSER.event \"loadProfile\"",
+            "}",
+            "set SELECTED_SP_MAP 2",
+            "set MISSION [getMissionIndex [getMissionInfo $SELECTED_SP_MAP]]",
+            "$MENUMGR2/root/btnback/play_btn.event \"onlmouserelease\""
         })+src.Substring(b+end.Length);
     }
     static string Rocket(string src){
@@ -101,7 +107,7 @@ internal static class LocalTest {
     static string Esc(string s){return WebUtility.HtmlEncode(s);}
     static void Report(string dir,List<Result> results,string status){
         var html=new StringBuilder("<!doctype html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Yager Reforged · Lichttest</title><style>body{background:#101820;color:#eef6fa;font:16px/1.5 Segoe UI,sans-serif;margin:4%}h1,th,a{color:#65dfc8}table{width:100%;table-layout:fixed}td,th{vertical-align:top;padding:10px;background:#1e2d3b;overflow-wrap:anywhere}img{width:100%}small{color:#bfd1da}</style><h1>Yager Reforged · Lichttest</h1>");
-        html.Append("<p>"+Esc(status)+"</p><p>Ziel: Mission 02 · 144 FPS Limit · 16× AF · 2K-HUD. Bildpaare auf gleiche Szene prüfen. Keine automatische Bewertung der Lichtwirkung.</p><table><tr>");
+        html.Append("<p>"+Esc(status)+"</p><p>Ziel: Mission 02 · 144 FPS Limit · 16× AF. A/B/C verwenden das 2K-HUD. Wenn D verfügbar ist, die Bildmitte von A und D bei gleicher Szene auf das Fadenkreuz prüfen. Der Ausschnitt zeigt 20 % der Bildbreite. Keine automatische Bewertung der Lichtwirkung.</p><table><tr>");
         foreach(var r in results)html.Append("<th>"+Esc(r.Name)+"</th>");
         html.Append("</tr><tr>");
         foreach(var r in results)html.Append("<td>"+Esc(r.Status)+"<br>"+Esc(r.Performance)+"</td>");
@@ -111,6 +117,11 @@ internal static class LocalTest {
             foreach(var r in results){
                 string f=r.Images[i];
                 html.Append("<td>"+(f==null?"Keine Aufnahme":"<a href='"+f+"'><img src='"+f+"' alt='Bild "+(i+1)+"'>"+f+"</a>")+"</td>");
+            }
+            html.Append("</tr><tr>");
+            foreach(var r in results){
+                string f=r.Images[i];
+                html.Append("<td>"+(f==null?"–":"<small>Bildmitte · 5×</small><div style='overflow:hidden'><img style='display:block;transform:scale(5)' src='"+f+"' alt='Bildmitte'></div>")+"</td>");
             }
             html.Append("</tr>");
         }
@@ -137,15 +148,20 @@ internal static class LocalTest {
             if(!child.WaitForExit(5000))throw new IOException("Testprozess noch aktiv.");
         }
     }
+    // Direct mission starts can retain the native swapchain throughout.
+    // The buffer identifies a capture candidate, not proof of mission content.
     static bool Scene(string text){
-        var matches=Regex.Matches(text,@"Buffer size:\s+(\d+)x(\d+)");
-        bool menu=false,large=false;
-        foreach(Match m in matches){
+        bool large=false;
+        foreach(Match m in Regex.Matches(text,@"Buffer size:\s+(\d+)x(\d+)")){
             int w=int.Parse(m.Groups[1].Value),h=int.Parse(m.Groups[2].Value);
-            if(w==800 && h==600){menu=true;large=false;}
-            else if(menu && w>800 && h>600)large=true;
+            if(w<640 || h<480)continue; // e.g. 160x28 auxiliary surface
+            large=w>800 && h>600;
         }
-        return large;
+        return large && !text.Contains("Restoring display mode:");
+    }
+    static bool Ready(string text,long stableMs){
+        if(!Scene(text))return false;
+        return stableMs >= (text.Contains("800x600")?2000:10000);
     }
     static string Log(string file){
         if(!File.Exists(file))return "";
@@ -173,10 +189,17 @@ internal static class LocalTest {
         using(var game=Process.Start(opts)){
             try{
                 var clock=Stopwatch.StartNew();
-                while(!Scene(Log(log))){
+                long firstNative=-1;
+                while(true){
+                    Alive(game);
+                    string data=Log(log);
+                    if(!Scene(data))firstNative=-1;
+                    else if(firstNative<0)firstNative=clock.ElapsedMilliseconds;
+                    if(firstNative>=0 && Ready(data,clock.ElapsedMilliseconds-firstNative))break;
+                    if(clock.Elapsed.TotalSeconds>90)throw new TimeoutException("Kein stabiler Spielbildpuffer oberhalb von 800 × 600.");
                     Wait(game,500);
-                    if(clock.Elapsed.TotalSeconds>90)throw new TimeoutException("Kein Wechsel vom Menü zur Spielauflösung.");
                 }
+                Console.WriteLine(prefix+" · Bildpuffer aktiv, Aufnahmen nach 10/20/30 Sekunden.");
                 clock.Restart();
                 var notes=new List<string>();
                 foreach(int second in new[]{10,20,30}){
@@ -203,7 +226,14 @@ internal static class LocalTest {
         }
     }
     static readonly List<Result> current=new List<Result>();
+    static string OriginalMission(string source){
+        var parent=Directory.GetParent(source.TrimEnd(Path.DirectorySeparatorChar));
+        if(parent==null)return null;
+        string original=Path.Combine(parent.FullName,"Yager","Data",Mission[0]);
+        return File.Exists(original) && MissionPatch.Hash(original)==Mission[1]?original:null;
+    }
     static void Change(string path,int variant){
+        if(variant==3){Verify(path,Mission[1]);return;}
         Verify(path,Mission[2]);
         if(variant>0){
             Lighting.Apply(path);
@@ -212,7 +242,10 @@ internal static class LocalTest {
         }
     }
     static void SelfTest(string dir){
-        Require(!Scene("Buffer size: 2560x1440") && Scene("Buffer size: 800x600\nBuffer size: 2560x1440") && !Scene("Buffer size: 800x600\nBuffer size: 2560x1440\nBuffer size: 800x600"),"Phasen");
+        const string native="Buffer size:     2560x1440\n",menu="Buffer size: 800x600\n";
+        Require(!Scene("") && !Scene(menu) && Scene(native) && !Ready(native,9999) && Ready(native,10000),"Direktstart");
+        Require(Ready(menu+native,2000) && !Ready(native+menu,90000),"Menüwechsel");
+        Require(Scene(native+"Buffer size: 160x28\n") && !Scene(native+"Restoring display mode: 2560x1440@85"),"Hilfsfenster und Ende");
         string path=Path.Combine(dir,"sample.csv");
         using(var writer=new StreamWriter(path)){
             writer.WriteLine("ProcessID,SwapChainAddress,MsBetweenPresents");
@@ -229,7 +262,10 @@ internal static class LocalTest {
         Require(reject && !File.Exists(png),"Schwarzbild");
         FrameCapture.Write(png,2,2,new byte[]{255,255,255,0,0,0,0,0,0,0,0,0,0,0,0,0});
         Require(File.Exists(png),"PNG");
-        Report(dir,new List<Result>{new Result{Name="<test>",Status="Testdaten"}}, "Selbsttest");
+        var fixture=new Result{Name="<test>",Status="Testdaten"};
+        fixture.Images[0]="fixture.png";
+        Report(dir,new List<Result>{fixture}, "Selbsttest");
+        Require(File.ReadAllText(Path.Combine(dir,"Bericht.html")).Contains("transform:scale(5)"),"Fadenkreuz-Ausschnitt");
         Require(File.ReadAllText(Path.Combine(dir,"Bericht.html")).Contains("&lt;test&gt;"),"HTML");
         Console.WriteLine("OK Phasen, FPS, PID/Swapchain, Dauer, Schwarzbild, PNG und HTML");
     }
@@ -239,7 +275,10 @@ internal static class LocalTest {
         File.Copy(Path.Combine(source,"Data","menu.yrf"),menu);
         Script(menu,"menu.ysc",AutoStart);
         Script(menu,"menu.ysc",s=>{
-            Require(s.Contains("$GAMEMGR.setstartlevelname [getMissionFilename [getMissionInfo 2]]")&&!s.Contains("$VP.playcutscene \"opener\""),"Autostart");
+            int load=s.IndexOf("$PROFILECHOOSER.event \"loadProfile\"",StringComparison.Ordinal);
+            int select=s.IndexOf("set SELECTED_SP_MAP 2",StringComparison.Ordinal);
+            int play=s.IndexOf("$MENUMGR2/root/btnback/play_btn.event \"onlmouserelease\"",StringComparison.Ordinal);
+            Require(load>=0 && select>load && play>select && !s.Contains("$VP.playcutscene \"opener\""),"Profil und Spielstart");
             return s;
         });
         string level=Path.Combine(scratch,Mission[0]);
@@ -250,6 +289,13 @@ internal static class LocalTest {
                 Script(level,"player_rocket.ysc",s=>s.Replace("setattenuation 1 0.001 0.0000","setattenuation 1 0.001 0.0001"));
                 Verify(level,Mission[4]);
             }
+        }
+        string original=OriginalMission(source);
+        if(original!=null){
+            File.Copy(original,level,true);
+            Change(level,3);
+
+            Console.WriteLine("OK Kontrolle D: Original-HUD ohne Lichtprofil");
         }
         Console.WriteLine("OK Menüstruktur, 22 HUD-Archive und Varianten A/B/C für Mission 02");
     }
@@ -264,13 +310,25 @@ internal static class LocalTest {
         try{
             Require(!Directory.Exists(scratch),"Testverzeichnis belegt");
             Directory.CreateDirectory(scratch);created=true;
-            if(testing){SelfTest(scratch);return 0;}
+            if(testing){
+                SelfTest(scratch);
+                if(args.Length>1){
+                    string log=File.ReadAllText(args[1]);
+                    int end=log.IndexOf("Restoring display mode:",StringComparison.Ordinal);
+                    Require(Ready(end<0?log:log.Substring(0,end),10000),"Direktstart im DXVK-Protokoll nicht erkannt");
+                    if(end>=0)Require(!Scene(log),"Beendigung nicht erkannt");
+                    Console.WriteLine("OK DXVK-Protokoll: aktiver Direktstart und Zustandswechsel");
+                }
+                return 0;
+            }
             int offset=inspect?1:0;
             string source=Path.GetFullPath(args.Length>offset?args[offset]:@"C:\MagiPacks\Yager HUD 2K");
             if(inspect){Inspect(source,scratch);return 0;}
             Directory.CreateDirectory(dir);
             Console.WriteLine("Lokaler Bericht: "+dir);
-            for(int i=0;i<3;i++)current.Add(new Result{Name=Names[i]});
+            string original=OriginalMission(source);
+            int runs=original==null?3:4;
+            for(int i=0;i<runs;i++)current.Add(new Result{Name=Names[i]});
             Report(dir,current,"Vorprüfung");
             var pm=Monitor();
             Preflight(source);
@@ -285,8 +343,8 @@ internal static class LocalTest {
             var originals=new Dictionary<string,byte[]>();
             originals.Add(config,File.ReadAllBytes(config));
             if(Directory.Exists(saves))foreach(var path in Directory.GetFiles(saves,"*",SearchOption.AllDirectories))originals.Add(path,File.ReadAllBytes(path));
-            for(int i=0;i<3;i++){
-                string prefix="ABC"[i].ToString();
+            for(int i=0;i<runs;i++){
+                string prefix="ABCD"[i].ToString();
                 Result result=current[i];
                 Console.WriteLine(result.Name);
                 Report(dir,current,"Test "+prefix);
@@ -300,9 +358,17 @@ internal static class LocalTest {
                     MissionPatch.ValidateRoot(root);
                     Require(Settings.Vulkan(root),"DXVK geändert");
                     string level=Path.Combine(root,"Data",Mission[0]);
-                    File.Copy(Path.Combine(source,"Data",Mission[0]),level,true);
+                    File.Copy(i==3?original:Path.Combine(source,"Data",Mission[0]),level,true);
                     Change(level,i);
-                    Run(root,dir,prefix,result,pm);
+                    try{Run(root,dir,prefix,result,pm);}
+                    catch(Exception error){
+                        result.Status="Fehlgeschlagen · "+error.Message;
+                        Console.Error.WriteLine(prefix+" · "+result.Status);
+                        // Only advance after the prior game has fully exited. A failed
+                        // process launch or an invalid workspace cannot be recovered.
+                        if(error is System.ComponentModel.Win32Exception)throw;
+                        MissionPatch.ValidateRoot(root);
+                    }
                 }catch(Exception e){result.Status=e.Message;throw;}
                 Report(dir,current,"Variante "+prefix+" beendet");
             }
@@ -315,7 +381,11 @@ internal static class LocalTest {
             return 1;
         }finally{
             if(created)try{Directory.Delete(scratch,true);}catch(Exception e){Console.Error.WriteLine("Arbeitskopie bleibt erhalten: "+e.Message);}
-            if(!testing&&!inspect)Console.WriteLine("Bericht: "+Path.Combine(dir,"Bericht.html"));
+            if(!testing&&!inspect){
+                foreach(var result in current)Console.WriteLine(result.Name+" · "+result.Status);
+                Console.WriteLine("Bericht: "+Path.Combine(dir,"Bericht.html"));
+                if(Environment.UserInteractive && !Console.IsOutputRedirected)Thread.Sleep(15000);
+            }
         }
     }
 }
