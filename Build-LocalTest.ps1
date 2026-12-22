@@ -12,6 +12,8 @@ if ($LASTEXITCODE) {throw 'Test build failed'}
 if ($LASTEXITCODE) {throw 'Local self-test failed'}
 & "$fw\csc.exe" @flags @refs /win32manifest:launcher.manifest /out:build\Yager-Testmodus.exe @sources
 if ($LASTEXITCODE) {throw 'Local test build failed'}
+& "$fw\csc.exe" @flags @refs /define:HUD_LIGHT_ONLY /win32manifest:launcher.manifest /out:build\Yager-HUD-Licht.exe @sources
+if ($LASTEXITCODE) {throw 'HUD and lighting test build failed'}
 if ($WithPresentMon) {
     $file='PresentMon-2.3.1-x64.exe'
     $path=Join-Path $PSScriptRoot "build\$file"

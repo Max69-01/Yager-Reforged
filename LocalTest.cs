@@ -108,7 +108,9 @@ internal static class LocalTest {
     static string Esc(string s){return WebUtility.HtmlEncode(s);}
     static void Report(string dir,List<Result> results,string status,string output="Bericht.html"){
         var html=new StringBuilder("<!doctype html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Yager Reforged · Lichttest</title><style>body{background:#101820;color:#eef6fa;font:16px/1.5 Segoe UI,sans-serif;margin:4%}h1,th,a{color:#65dfc8}table{width:100%;table-layout:fixed}td,th{vertical-align:top;padding:10px;background:#1e2d3b;overflow-wrap:anywhere}img{width:100%}small{color:#bfd1da}</style><h1>Yager Reforged · Lichttest</h1>");
-        html.Append("<p>"+Esc(status)+"</p><p>Ziel: Mission 02 · 144 FPS Limit · 16× AF. A/B/C verwenden das 2K-HUD. Wenn D verfügbar ist, die Bildmitte von A und D bei gleicher Szene auf das Fadenkreuz prüfen. Der Ausschnitt zeigt 20 % der Bildbreite. Keine automatische Bewertung der Lichtwirkung.</p><table><tr>");
+        if(results.Count==1 && results[0].Name==Names[1])
+            html.Append("<p>"+Esc(status)+"</p><p>Mission 02 · Nur B · 2K-HUD und Lichtprofil · Kompass mit türkiser Nordmarkierung</p><table><tr>");
+        else html.Append("<p>"+Esc(status)+"</p><p>Ziel: Mission 02 · 144 FPS Limit · 16× AF. A/B/C verwenden das 2K-HUD. Wenn D verfügbar ist, die Bildmitte von A und D bei gleicher Szene auf das Fadenkreuz prüfen. Der Ausschnitt zeigt 20 % der Bildbreite. Keine automatische Bewertung der Lichtwirkung.</p><table><tr>");
         foreach(var r in results)html.Append("<th>"+Esc(r.Name)+"</th>");
         html.Append("</tr><tr>");
         foreach(var r in results)html.Append("<td>"+Esc(r.Status)+"<br>"+Esc(r.Performance)+"</td>");
@@ -468,9 +470,14 @@ internal static class LocalTest {
             if(inspect){Inspect(source,scratch);return 0;}
             Directory.CreateDirectory(dir);
             Console.WriteLine("Lokaler Bericht: "+dir);
-            string original=OriginalMission(source);
-            int runs=original==null?3:4;
-            for(int i=0;i<runs;i++)current.Add(new Result{Name=Names[i]});
+#if HUD_LIGHT_ONLY
+            bool onlyB=true;
+#else
+            bool onlyB=false;
+#endif
+            string original=onlyB?null:OriginalMission(source);
+            int[] variants=onlyB?new[]{1}:Enumerable.Range(0,original==null?3:4).ToArray();
+            foreach(int variant in variants)current.Add(new Result{Name=Names[variant]});
             Report(dir,current,"Vorprüfung");
             var pm=Monitor();
             Preflight(source);
@@ -485,13 +492,14 @@ internal static class LocalTest {
             var originals=new Dictionary<string,byte[]>();
             originals.Add(config,File.ReadAllBytes(config));
             if(Directory.Exists(saves))foreach(var path in Directory.GetFiles(saves,"*",SearchOption.AllDirectories))originals.Add(path,File.ReadAllBytes(path));
-            for(int i=0;i<runs;i++){
+            for(int run=0;run<variants.Length;run++){
+                int i=variants[run];
                 string prefix="ABCD"[i].ToString();
-                Result result=current[i];
+                Result result=current[run];
                 Console.WriteLine(result.Name);
                 Report(dir,current,"Test "+prefix);
                 try{
-                    if(i>0){
+                    if(run>0){
                         if(Directory.Exists(saves))Directory.Move(saves,Path.Combine(scratch,"Save-"+i));
                         foreach(var kv in originals){Directory.CreateDirectory(Path.GetDirectoryName(kv.Key));File.WriteAllBytes(kv.Key,kv.Value);}
                         string log=Path.Combine(root,"yager_sse_d3d9.log");

@@ -13,31 +13,25 @@ internal static class HudContours {
         for(int i=0;i<points.Length;i++)points[i]=new PointF(xy[i*2],xy[i*2+1]);
         g.DrawLines(p,points);
     }
-    static void Compass(Graphics g,Pen p){
-        p.Width=2.65f;
+    static void Compass(Graphics g,Pen p,float extra){
+        p.Width=2.85f+extra;
         g.TranslateTransform(320,64);
         for(int i=0;i<4;i++){
             var state=g.Save();
             g.RotateTransform(90*i);
             g.TranslateTransform(0,-54);
             switch(i){
-            case 0: Line(g,p,-4.2f,6.3f,-4.2f,-5.4f,4.2f,5.4f,4.2f,-6.3f); break;
+            case 0: Line(g,p,-4.65f,6.5f,-4.65f,-5.5f,4.65f,5.5f,4.65f,-6.5f); break;
             case 1:
-                Line(g,p,4.8f,-5,-3.9f,-5,-3.9f,5,4.8f,5);
-                g.DrawLine(p,-4,0,4,0);break;
+                Line(g,p,5.3f,-5.4f,-4.2f,-5.4f,-4.2f,5.4f,5.3f,5.4f);
+                g.DrawLine(p,-4,0,3.8f,0);break;
             case 2:
-                using(var s=new GraphicsPath()){
-                    s.AddLine(4.8f,-5,-2,-5);
-                    s.AddArc(-4.5f,-5,5,5,90,180);
-                    s.AddLine(-2,0,2,0);
-                    s.AddArc(-.5f,0,5,5,-90,180);
-                    s.AddLine(2,5,-4.8f,5);
-                    g.DrawPath(p,s);
-                }
+                Line(g,p,5,-5.4f,-3,-5.4f,-4.3f,-4,-4.3f,-1.4f,-3,0,
+                    3,0,4.3f,1.4f,4.3f,4,3,5.4f,-5,5.4f);
                 break;
             default:
-                p.Width=2.35f;
-                Line(g,p,-9,-6,-5.1f,5,-1,-5,1,-5,5.1f,5,9,-6);
+                p.Width=2.65f+extra;
+                Line(g,p,-9,-6.4f,-5.1f,5.5f,0,-4,5.1f,5.5f,9,-6.4f);
                 break;
             }
             g.Restore(state);
@@ -181,6 +175,20 @@ internal static class HudContours {
                (y>=224&&p%4==3))throw new InvalidOperationException("HUD mask boundary");
         }
         const int stride=W*4;
+        int north=128+88*stride+1280*4;
+        if(buffer[north]<230||buffer[north+1]<210||buffer[north+2]>100||buffer[north+3]!=255)
+            throw new InvalidOperationException("Compass north marker");
+        for(int k=0;k<4;k++){
+            int bright=0,border=0;
+            for(int y=-32;y<32;y++)for(int x=-42;x<42;x++){
+                int u=x,v=y-216;
+                for(int t=0;t<k;t++){int tmp=u;u=-v;v=tmp;}
+                int at=128+(256+v)*stride+(1280+u)*4;
+                if(buffer[at+3]>170 && buffer[at]>230)bright++;
+                if(buffer[at+3]>170 && buffer[at]<40)border++;
+            }
+            if(bright<800||border<250)throw new InvalidOperationException("Compass heading "+k);
+        }
         if(buffer[128+256*stride+1792*4+3]!=255 ||
            buffer[128+40*stride+1263*4+3]<200 ||
            buffer[128+406*stride+919*4+3]<100)throw new InvalidOperationException("HUD strokes");
@@ -210,8 +218,16 @@ internal static class HudContours {
                 g.ScaleTransform(4,4);
                 pen.LineJoin=LineJoin.Round;pen.StartCap=pen.EndCap=LineCap.Round;
                 Instruments(g,pen);Digits(g);Weapons(g,pen);
+                // A dark keyline keeps the white strokes legible over bright water.
+                // Draw the two layers before the rotating radar is composited.
+                pen.Color=Color.FromArgb(220,7,17,25);
+                Compass(g,pen,2.4f);
+                pen.Color=Color.White;
                 pen.StartCap=pen.EndCap=LineCap.Flat;
-                Compass(g,pen);
+                Compass(g,pen,0);
+                using(var marker=new SolidBrush(Color.FromArgb(62,232,255))){
+                    g.FillPolygon(marker,new[]{new PointF(320,18),new PointF(315,24),new PointF(325,24)});
+                }
             }
             var buf=canvas.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
             try{Marshal.Copy(buf.Scan0,ink,0,ink.Length);}finally{canvas.UnlockBits(buf);}
@@ -246,8 +262,10 @@ internal static class HudContours {
                 double segment=Math.Max(0,Math.Min(1,.5+4*edge));
                 double shade=Math.Max(0,Math.Min(1,(54.5-radius)/9));
                 double bg=segment*(20+52*shade)*(1-a/255.0);
-                dst[p+3]=Byte(a+bg);
-                dst[p]=dst[p+1]=dst[p+2]=Byte(a+bg*(.45+shade));
+                double alpha=a+bg;
+                dst[p+3]=Byte(alpha);
+                for(int c=0;c<3;c++)
+                    dst[p+c]=alpha==0?(byte)0:Byte((ink[p-128+c]*a+bg*(20+80*shade))/alpha);
                 continue;
             }
             bool mask=(x<80 && y<121)||(x>=82&&x<112&&y<32)||
