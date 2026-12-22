@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Linq;
 
-// Experimental, only used on a fresh copy inside VulkanSetup's staging folder.
+// Experimental, only used on a fresh copy inside the installer's staging folder.
 internal static class Hud {
     const int Width=2048,Height=1024;
     internal const long ExtraBytes=23L*(128+Width*Height*4);
@@ -72,7 +72,7 @@ internal static class Hud {
     }
     // Preserve all old data offsets. Insert the new DDS payloads before ROOT
     // and redirect only the matching entries in the relocated directory.
-    static int ProcessCopy(string file,byte[][] cache) {
+    internal static int ProcessCopy(string file,byte[][] cache) {
         using(var stream=new FileStream(file,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
         using(var r=new BinaryReader(stream))
         using(var sha=SHA256.Create()) {

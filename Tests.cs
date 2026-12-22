@@ -129,12 +129,22 @@ internal class Tests {
                 VulkanSetup.Install(output,copy,bad,s=>{});
                 Check(Settings.Vulkan(copy)&&File.Exists(Path.Combine(output,"config.ysc")),"offline transfer keeps source");
             }
+            int lights=0;
+            string sampleScript="with /gfx/scene/globalsun\r\nsettype directional\r\nsetdiffuse 0.500000 0.250000 1.000000\r\n$RNDDEV.setambient 0x141414\r\nsettype point; setdiffuse 1 1 1; setrange 500; setattenuation 1 0 0";
+            string edited=Lighting.Edit(sampleScript,true,ref lights);
+            Check(lights==1 && edited.Length==sampleScript.Length && edited.Contains("0.520000 0.260000 1.000000") &&
+                edited.Contains("0x151515") && edited.Contains("setrange 575; setattenuation 1 0 0"),"lighting fixed width and clamp");
+            Check(Lighting.Edit("settype point\nsetdiffuse 1 0.5 0.2\nsetrange [expr $relativesize * 500]",false,ref lights).EndsWith("* 575]"),"relative range retained");
+            Reject(()=>Lighting.Edit("unknown",true,ref lights),"unknown lighting rejected");
+            Check(MissionPatch.Profiles().Length==22,"mission fingerprint list");
+            using(var tool=new Maintenance())Check(tool.Controls.OfType<Button>().Count()==4,"maintenance UI");
             using(var form=new Launcher()) {
                 var home=form.Controls["Home"];
                 var graphics=form.Controls["Graphics"];
                 Check(home.Controls.OfType<Button>().Any(b=>b.Text.StartsWith("Grafikeinstellungen")) &&
                     home.Controls.OfType<ComboBox>().Count()==2 && !home.Controls.OfType<CheckBox>().Any(),"compact home");
-                Check(graphics.Controls.OfType<Button>().Any(b=>b.Text.StartsWith("HUD 2")),"HUD experiment in graphics menu");
+                Check(!graphics.Controls.OfType<Button>().Any(b=>b.Text.StartsWith("HUD 2")) &&
+                    !home.Controls.OfType<Button>().Any(b=>b.Text.Contains("einrichten")),"launcher only starts and configures");
                 var toggles=graphics.Controls.OfType<CheckBox>().ToArray();
                 var lists=graphics.Controls.OfType<ComboBox>().ToArray();
                 Check(toggles.Length==5 && lists.Length==3 && !toggles.Any(c=>c.Text.Contains("XP SP3")),"graphics controls");

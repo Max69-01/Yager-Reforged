@@ -54,7 +54,7 @@ internal static class VulkanSetup {
         foreach(string file in files)CheckPath(file);
         return files;
     }
-    static void Extract(string stage,string archive) {
+    internal static void Extract(string stage,string archive) {
         string package=Path.Combine(stage,Archive);
         if(File.Exists(archive))File.Copy(archive,package);
         else {

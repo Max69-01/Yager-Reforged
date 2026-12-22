@@ -10,7 +10,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 [assembly: AssemblyProduct("Yager Reforged")]
 [assembly: AssemblyTitle("Yager Reforged Launcher")]
 
@@ -96,7 +96,7 @@ internal class Launcher : Form {
     readonly Color ink=Color.FromArgb(14,22,32), panel=Color.FromArgb(32,47,61), mint=Color.FromArgb(93,231,201), dim=Color.FromArgb(167,190,204);
     TextBox path;
     ComboBox resolution,profiles,limit,filter,bias;
-    CheckBox sample,showFps; bool busy;
+    CheckBox sample,showFps;
     CheckBox vsync,shadow,detail;
     Label status;
     bool loading; string preferred="";
@@ -253,8 +253,7 @@ internal class Launcher : Form {
         graphicsButton=ActionButton("Grafikeinstellungen    ›",486,126,202,false);
         graphicsButton.Click+=(s,e)=>OpenGraphics();
         status=Add(new Label{ForeColor=mint},32,196,656,60);
-        ActionButton("Vulkan einrichten",32,264,185,false).Click+=(s,e)=>Setup();
-        ActionButton("Speichern",229,264,145,false).Click+=(s,e)=>Apply(false);
+        ActionButton("Speichern",32,264,185,false).Click+=(s,e)=>Apply(false);
         ActionButton("Speichern und starten",402,264,286,true).Click+=(s,e)=>Apply(true);
 
         page=graphicsPage;
@@ -272,12 +271,10 @@ internal class Launcher : Form {
         var hint=Caption("",32,218,656);
         limit.EnabledChanged+=(s,e)=>hint.Text=limit.Enabled?"Erst im Hauptmenü speichern, um die Änderungen zu sichern.":"FPS-Anzeige, Limit, Filter und Sample Shading benötigen geprüftes DXVK 3.2.1.";
         hint.Text="Erst im Hauptmenü speichern, um die Änderungen zu sichern.";
-        ActionButton("HUD 2K testen …",235,264,232,false).Click+=(s,e)=>Setup(true);
         ActionButton("Abbrechen",32,264,185,false).Click+=(s,e)=>CloseGraphics(false);
         ActionButton("Übernehmen",486,264,202,true).Click+=(s,e)=>CloseGraphics(true);
         monitor.Tick+=(s,e)=>CheckGame();
         FormClosing+=(s,e)=>{
-            if(busy){e.Cancel=true;return;}
             if(e.CloseReason==CloseReason.UserClosing && session!=null && !session.Exited)
                 e.Cancel=MessageBox.Show(this,"Yager läuft noch. Wenn du den Launcher schließt, endet die automatische Prozessüberwachung. Launcher trotzdem schließen?",
                     "Yager läuft",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes;
@@ -329,44 +326,6 @@ internal class Launcher : Form {
     }
     void Remember() {
         Settings.Remember(prefs,new[]{path.Text,limit.Text,"True",profiles.Text,"v3",filter.Text,bias.Text,sample.Checked.ToString(),showFps.Checked.ToString()});
-    }
-    async void Setup(bool hud=false) {
-        try {
-            CheckIdle();
-            string source=path.Text;
-            if(hud) {
-                if(!Settings.Vulkan(source))throw new IOException("Zuerst eine geprüfte Vulkan-Kopie auswählen.");
-                if(MessageBox.Show(this,"Separate Testkopie mit HUD-Texturen in 2048 × 1024 anlegen? Etwa 6 GB Speicher erforderlich. Das Laden im Spiel ist noch nicht bestätigt. Gespeicherte Profile und Spielstände werden kopiert. Die Ordnerauswahl bleibt unverändert.","Experiment · HUD-Texturen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-                CloseGraphics(true);
-            }
-            string prepared=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\Local\Temp\Yager-Reforged-321\Vulkan");
-            if(!Settings.Vulkan(source) && Settings.Vulkan(prepared) && File.Exists(Settings.Exe(prepared))) {
-                var choice=MessageBox.Show(this,"Vorhandene Vulkan-Kopie mit Spielständen übernehmen?\n"+prepared+"\n\nNein verwendet den ausgewählten Spielordner.","Quelle wählen",MessageBoxButtons.YesNoCancel);
-                if(choice==DialogResult.Cancel)return;
-                if(choice==DialogResult.Yes)source=prepared;
-            }
-            Settings.Files(source,"");
-            string dest;
-            using(var f=new SaveFileDialog{Title="Neuen Spielordner benennen – keine Datei auswählen",FileName=hud?"Yager HUD 2K":"Yager Reforged",InitialDirectory=Directory.Exists(@"C:\MagiPacks")?@"C:\MagiPacks":Path.GetDirectoryName(source),AddExtension=false,OverwritePrompt=false}){
-                if(f.ShowDialog()!=DialogResult.OK)return;
-                dest=f.FileName;
-            }
-            string archive=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads",VulkanSetup.Archive);
-            string origin=Settings.Vulkan(source)?"Geprüfte DXVK-Dateien übernehmen.":(File.Exists(archive)?"DXVK aus Downloads prüfen.":"DXVK 3.2.1 von GitHub herunterladen und prüfen.");
-            if(MessageBox.Show(this,source+"\n→ "+dest+"\n\n"+origin+"\nQuelle bleibt erhalten. Nur vertrauenswürdige Spielordner verwenden.","Vulkan-Kopie anlegen",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-            busy=true;Enabled=false;
-            await System.Threading.Tasks.Task.Run(()=>VulkanSetup.Install(source,dest,archive,msg=>BeginInvoke(new Action(()=>status.Text=msg)),hud));
-            if(hud) {
-                status.Text="HUD-Testkopie erstellt. Über Ordner wählen öffnen.";
-                MessageBox.Show(this,dest+"\n\nFür den Test über Ordner wählen öffnen. Zur Rückkehr den bisherigen Ordner wählen. Spielstände werden nicht synchronisiert.","HUD-Testkopie");
-                return;
-            }
-            preferred=File.Exists(Path.Combine(dest,@"savegames\101\101.ysc"))?"101":"";
-            LoadRoot(dest);
-            Remember();
-            status.Text="Vulkan-Kopie geprüft und gespeichert. Profil vor dem Start kontrollieren.";
-        } catch(Exception ex){status.Text=ex.Message;}
-        finally {busy=false;Enabled=true;}
     }
     void Apply(bool start) {
         try {
