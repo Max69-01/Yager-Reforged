@@ -5,7 +5,7 @@ $fw="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 $refs=@("/r:$fw\System.Runtime.dll","/r:$fw\System.Runtime.WindowsRuntime.dll","/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll") + @('Foundation','Graphics','Storage','System','UI').ForEach({"/r:$env:windir\System32\WinMetadata\Windows.$_.winmd"})
 New-Item -ItemType Directory -Force build | Out-Null
 $flags='/nologo','/platform:x64','/warnaserror+','/optimize+','/codepage:65001','/resource:Profiles.txt,Profiles.txt','/resource:Header.jpg,Header.jpg','/main:LocalTest'
-$sources='LocalTest.cs','FrameCapture.cs','MissionPatch.cs','Lighting.cs','Launcher.cs','VulkanSetup.cs','Hud.cs','GameSession.cs'
+$sources='LocalTest.cs','HudContours.cs','FrameCapture.cs','MissionPatch.cs','Lighting.cs','Launcher.cs','VulkanSetup.cs','Hud.cs','GameSession.cs'
 & "$fw\csc.exe" @flags @refs /out:build\LocalTest-check.exe @sources
 if ($LASTEXITCODE) {throw 'Test build failed'}
 & .\build\LocalTest-check.exe --self-test

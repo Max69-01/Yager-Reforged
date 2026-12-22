@@ -100,6 +100,7 @@ internal static class LocalTest {
                 1000/frames.Average(),(frames[(count-1)/2]+frames[count/2])/2,frames[(int)Math.Ceiling(count*.99)-1],frames.Count(n=>n>33.3),count);
         }
     }
+    static readonly int[] TextShots={10,12,14,16,18,20,22,25,28,30};
     sealed class Result {
         public string Name,Status="Ausstehend",Performance="Keine Messung";
         public string[] Images=new string[3];
@@ -111,6 +112,17 @@ internal static class LocalTest {
         foreach(var r in results)html.Append("<th>"+Esc(r.Name)+"</th>");
         html.Append("</tr><tr>");
         foreach(var r in results)html.Append("<td>"+Esc(r.Status)+"<br>"+Esc(r.Performance)+"</td>");
+        html.Append("</tr>");
+        html.Append("<tr>");
+        foreach(var r in results){
+            html.Append("<td><small>Missionstext / Aufnahmen in Sekunden</small><br>");
+            int variant=Array.IndexOf(Names,r.Name);
+            if(variant>=0)foreach(int second in TextShots){
+                string file="ABCD"[variant]+"-"+second+"s.png";
+                if(File.Exists(Path.Combine(dir,file)))html.Append("<a href='"+file+"'>"+second+"</a> ");
+            }
+            html.Append("</td>");
+        }
         html.Append("</tr>");
         for(int i=0;i<3;i++){
             html.Append("<tr>");
@@ -202,13 +214,16 @@ internal static class LocalTest {
                 Console.WriteLine(prefix+" · Bildpuffer aktiv, Aufnahmen nach 10/20/30 Sekunden.");
                 clock.Restart();
                 var notes=new List<string>();
-                foreach(int second in new[]{10,20,30}){
+                if(prefix=="A"||prefix=="D")Console.WriteLine("Zusatzbilder für Missionstext.");
+                foreach(int second in TextShots){
+                    bool main=second%10==0;
+                    if(!main && prefix!="A" && prefix!="D")continue;
                     Wait(game,second*1000-(int)clock.ElapsedMilliseconds);
                     int i=second/10-1;
                     string file=prefix+"-"+second+"s.png";
                     try{
                         FrameCapture.Save(game,Path.Combine(dir,file));
-                        result.Images[i]=file;
+                        if(main)result.Images[i]=file;
                     }catch(Exception e){notes.Add("Bild "+second+" s: "+e.Message);}
                     Report(dir,current,"Aufnahme "+prefix);
                 }
@@ -233,6 +248,49 @@ internal static class LocalTest {
         return File.Exists(original) && MissionPatch.Hash(original)==Mission[1]?original:null;
     }
     // The verified 2K mission retains the original DDS before the appended HUD.
+    // Sample at pixel centres. Clamp each colour to its local range to
+    // avoid bright halos and never sample outside this 128 x 128 tile.
+    static double Cubic(double a,double b,double c,double d,double t){
+        return b+0.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+    }
+    static int Tile(int i){return Math.Max(0,Math.Min(127,i));}
+    // Signed edge distance in original texels. One output pixel of coverage.
+    static double Ink(double edge){
+        return Math.Max(0,Math.Min(1,0.5-4*edge));
+    }
+    static byte Sight(double x,double y,byte soft){
+        // Only the two red masks of the verified Sagittarius atlas.
+        // Preserve a faint part of the original glow under the crisp stroke.
+        if(x<30 && y>=12 && y<32){
+            double radius=Math.Sqrt((x-32)*(x-32)+(y-32)*(y-32));
+            double arm=Math.Max(Math.Abs(y-26.7)-0.58,Math.Max(1.5-x,x-16.35));
+            double arc=Math.Max(Math.Abs(radius-17.05)-0.58,Math.Max(x-25.45,y-26.95));
+            return (byte)Math.Round(0.18*soft+152*Ink(Math.Min(arm,arc)));
+        }
+        if(x>=48 && x<61 && y>=2 && y<29){
+            double radius=Math.Sqrt((x-62)*(x-62)+(y-15)*(y-15));
+            double arc=Math.Max(Math.Abs(radius-11)-0.40,x-58.45);
+            return (byte)Math.Round(0.14*soft+137*Ink(arc));
+        }
+        return soft;
+    }
+    static byte Smooth(byte[] data,int origin,int x,int y,int channel,double[] rows){
+        double u=(x+0.5)/4-0.5,v=(y+0.5)/4-0.5;
+        int i=(int)Math.Floor(u),j=(int)Math.Floor(v);
+        int low=255,high=0;
+        for(int k=0;k<4;k++){
+            int p=origin+Tile(j+k-1)*2048+channel;
+            int b=data[p+4*Tile(i)],c=data[p+4*Tile(i+1)];
+            if(k==1||k==2){
+                low=Math.Min(low,Math.Min(b,c));
+                high=Math.Max(high,Math.Max(b,c));
+            }
+            rows[k]=Cubic(data[p+4*Tile(i-1)],b,c,data[p+4*Tile(i+2)],u-i);
+        }
+        double value=Cubic(rows[0],rows[1],rows[2],rows[3],v-j);
+        byte soft=(byte)Math.Max(low,Math.Min(high,(int)Math.Round(value)));
+        return channel==2?Sight(u,v,soft):soft;
+    }
     // The reticle uses RGB with zero alpha. Preserve all three colour planes
     // without premultiplication. Only modify the staged Mission 02 archive.
     static void Reticle(string path,bool undo){
@@ -255,17 +313,34 @@ internal static class LocalTest {
             }
         }
         Require(src>=0,"Originaltextur fehlt");
-        int coloured=0;
+        var original=new byte[size];
+        Buffer.BlockCopy(data,src,original,0,size);
+        var legacy=Hud.Upscale2K(original);
+        var revised=(byte[])legacy.Clone();
+        HudContours.Draw(revised);
+        var expected=undo?revised:legacy;
+        var target=undo?legacy:revised;
+        for(int p=128;p<legacy.Length;p++){
+            if(legacy[p]==revised[p])continue;
+            Require(data[dst+p]==expected[p],"HUD-Ausgangsdaten weichen ab");
+            data[dst+p]=target[p];
+        }
+        int coloured=0,intermediate=0;
+        var rows=new double[4];
+        int origin=src+128+4*(128*512+384);
         for(int y=512;y<1024;y++)for(int x=1536;x<2048;x++){
             int p=src+128+4*((y/4)*512+x/4), q=dst+128+4*(y*2048+x);
             Require(data[p+3]==0 && data[q+3]==0,"Unerwartete Deckkraft");
             if((data[p]|data[p+1]|data[p+2])!=0)coloured++;
             for(int c=0;c<3;c++){
-                Require(data[q+c]==(undo?data[p+c]:0),"Unerwartete Farbe im Zielbereich");
-                data[q+c]=undo?(byte)0:data[p+c];
+                byte value=Smooth(data,origin,x-1536,y-512,c,rows);
+                if(value!=data[p+c] && value>0 && value<255)intermediate++;
+                Require(data[q+c]==(undo?value:0),"Unerwartete Farbe im Zielbereich");
+                data[q+c]=undo?(byte)0:value;
             }
         }
         Require(coloured==2897*16,"Unvollständiges Fadenkreuz");
+        Require(intermediate>0,"Keine geglätteten Kanten");
         File.WriteAllBytes(path,data);
     }
     static void Change(string path,int variant){
@@ -279,6 +354,7 @@ internal static class LocalTest {
         Reticle(path,false);
     }
     static void SelfTest(string dir){
+        HudContours.Check();
         const string native="Buffer size:     2560x1440\n",menu="Buffer size: 800x600\n";
         Require(!Scene("") && !Scene(menu) && Scene(native) && !Ready(native,9999) && Ready(native,10000),"Direktstart");
         Require(Ready(menu+native,2000) && !Ready(native+menu,90000),"Menüwechsel");
